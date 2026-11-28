@@ -10,7 +10,8 @@ namespace hop {
 inline QJsonObject executeProviderRequest(const QJsonObject &request)
 {
     const auto action = request.value(QStringLiteral("action")).toString();
-    if (action != QStringLiteral("prepare") && action != QStringLiteral("catalog")) { return QJsonObject { { QStringLiteral("code"), 2 } }; }
+    if (action != QStringLiteral("prepare") && action != QStringLiteral("catalog") && action != QStringLiteral("probe")
+        && action != QStringLiteral("reload") && action != QStringLiteral("unlink")) { return QJsonObject { { QStringLiteral("code"), 2 } }; }
     // Чистый Go resolver SDK отправляет запросы от Hop.exe; разрешение ограничено DNS-адресами этой сети.
     for (const auto &resolver : controlPlane::resolvers()) {
         controlPlane::permit(resolver, 53, true);
@@ -38,20 +39,28 @@ inline QJsonObject executeProviderRequest(const QJsonObject &request)
     ErrorCode error = ErrorCode::InternalError;
     SubscriptionController::CaptchaInfo captcha;
     QJsonObject account;
+    QString detail;
+    bool stopService = false;
     if (action == QStringLiteral("catalog")) { error = subscription.getAccountInfo(id, account); }
+    else if (action == QStringLiteral("probe")) { error = subscription.prepareDiagnosticProfile(id, request.value(QStringLiteral("country")).toString(), detail, &stopService); }
+    else if (action == QStringLiteral("unlink")) { error = subscription.unlinkCurrentRegistration(id); }
     else {
         const auto original = servers.apiV2Config(id);
         const auto country = request.value(QStringLiteral("country")).toString();
-        error = country != original->apiConfig.serverCountryCode && !country.isEmpty()
-            ? subscription.updateServiceFromGateway(id, country, true, &captcha)
+        const auto selected = country.isEmpty() ? original->apiConfig.serverCountryCode : country;
+        error = action == QStringLiteral("reload") || request.value(QStringLiteral("force")).toBool()
+            || selected != original->apiConfig.serverCountryCode
+            ? subscription.updateServiceFromGateway(id, selected, true, &captcha)
             : subscription.validateAndUpdateConfig(id, original->hasContainers(), &captcha);
     }
-    QJsonObject response { { QStringLiteral("code"), int(error) }, { QStringLiteral("captchaRequired"), captcha.isRequired } };
+    QJsonObject response { { QStringLiteral("code"), int(error) }, { QStringLiteral("captchaRequired"), captcha.isRequired },
+        { QStringLiteral("detail"), detail }, { QStringLiteral("stopService"), stopService } };
     const auto exported = appSettings.readGatewayProxyUrls(QStringLiteral("agw_state"));
     if (exported.size() <= 256 * 1024) { response.insert(QStringLiteral("gatewayState"), QString::fromLatin1(exported.toBase64())); }
     if (error == ErrorCode::NoError) {
         if (action == QStringLiteral("catalog")) { response.insert(QStringLiteral("account"), account); }
         else { response.insert(QStringLiteral("server"), servers.apiV2Config(id)->toJson()); }
+        if (action == QStringLiteral("probe")) { response.insert(QStringLiteral("slotStable"), true); }
     }
     return response;
 }

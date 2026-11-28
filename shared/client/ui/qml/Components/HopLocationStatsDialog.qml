@@ -146,7 +146,7 @@ Item {
                         spacing: 10
                         Label {
                             Layout.fillWidth: true
-                            text: root.info.api ? qsTr("Ответ DNS через подключённый VPN-туннель") : (root.info.protocol || "").indexOf("AmneziaWG") >= 0 ? qsTr("Ответ на проверку AmneziaWG") : qsTr("Ответ HTTPS через выбранную локацию")
+                            text: root.info.api ? qsTr("Ответ DNS через выбранную локацию") : (root.info.protocol || "").indexOf("AmneziaWG") >= 0 ? qsTr("Ответ на проверку AmneziaWG") : qsTr("Ответ HTTPS через выбранную локацию")
                             color: HopStyle.muted
                             wrapMode: Text.WordWrap
                         }

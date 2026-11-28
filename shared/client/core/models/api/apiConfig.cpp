@@ -86,6 +86,9 @@ bool ApiConfig::isExternalPremium() const
 
 bool ApiConfig::isSubscriptionExpired() const
 {
+    if (subscriptionExpiredByServer) {
+        return true;
+    }
     if (subscription.endDate.isEmpty()) {
         return false;
     }
@@ -99,7 +102,11 @@ bool ApiConfig::isSubscriptionExpired() const
         return false;
     }
     
-    return endDate < QDateTime::currentDateTimeUtc();
+    // Premium продолжает работать ещё сутки; явный отказ API имеет приоритет.
+    if (isPremium() || isExternalPremium()) {
+        endDate = endDate.addSecs(24 * 60 * 60);
+    }
+    return endDate <= QDateTime::currentDateTimeUtc();
 }
 
 QJsonObject ApiConfig::toJson() const

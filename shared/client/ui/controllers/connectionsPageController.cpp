@@ -60,7 +60,7 @@ ConnectionsPageController::ConnectionsPageController(SecureServersRepository *se
         m_recoveryToken = token;
         m_recoveryApi = info.value("kind") == "api";
         m_recoverySource = info.value(m_recoveryApi ? "serverId" : "id").toString();
-        if (m_recoveryApi) { m_session->refreshCatalog(m_recoverySource); }
+        if (m_recoveryApi) { m_session->refreshProfileBeforeRetry(m_recoverySource); }
         else if (info.value("kind") != "http" || !m_subscriptions->refreshSource(m_recoverySource, false)) {
             m_session->subscriptionRefreshed(token, false, false);
         }
@@ -71,6 +71,10 @@ ConnectionsPageController::ConnectionsPageController(SecureServersRepository *se
     connect(session, &LocationCoordinator::catalogRefreshFinished, this, [this](const QString &id, bool successful) {
         if (m_recoveryApi && id == m_recoverySource) { m_session->subscriptionRefreshed(m_recoveryToken, successful); }
     });
+    connect(session, &LocationCoordinator::serviceOperationFinished, this, [this](const QString &, bool successful, const QString &message) {
+        if (!successful) { fail(message); }
+        emit changed();
+    });
     m_connectionActive = connection->isConnected();
     connect(connection, &ConnectionController::connectionStateChanged, this, [this](Vpn::ConnectionState state) {
         m_connectionActive = state != Vpn::Disconnected; emit changed();
@@ -79,7 +83,7 @@ ConnectionsPageController::ConnectionsPageController(SecureServersRepository *se
 bool ConnectionsPageController::editingLocked() const
 {
     return m_connectionActive || m_session->running()
-        || m_session->refreshing() || m_subscriptions->isBusy();
+        || m_session->refreshing() || m_subscriptions->isBusy() || m_health->isBusy();
 }
 QVariantMap ConnectionsPageController::healthStatuses() const
 {
@@ -95,6 +99,7 @@ QVariantMap ConnectionsPageController::serviceActions() const
     for (auto it = services.cbegin(); it != services.cend(); ++it) {
         const auto kind = m_catalog->serviceInfo(it.key()).value("kind").toString();
         result[it.key()] = QVariantMap{{"canRefresh", !m_subscriptions->isBusy() && !m_session->refreshing() && (kind == "http" || kind == "api")},
+                                      {"isApi", kind == "api"}, {"canReload", kind == "api" && !editingLocked()},
                                       {"canRemove", !editingLocked()}};
     }
     return result;
@@ -126,8 +131,8 @@ QVariantMap ConnectionsPageController::locationActions() const
         const bool current = m_session->running() && m_connection->isConnected() && m_session->activeId() == entry.id;
         const bool canCheck = current || (entry.enabled && m_health->canCheckLocation(entry.id) && state != "checking");
         const auto notice = current || canCheck ? QString() : entry.api && m_connection->isConnected()
-            ? tr("При включённом VPN проверяется активная локация. Отдельный AWG-замер с тем же ключом может прервать соединение.")
-            : entry.api ? tr("Для этой локации нет сохранённой конфигурации. Получение нового профиля может занять слот подписки.")
+            ? tr("Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.")
+            : entry.api ? tr("Для проверки нужна действующая регистрация Hop в подписке. Дополнительные устройства и файлы конфигурации не создаются.")
             : state == "deferred" ? tr("Проверка AmneziaWG доступна после отключения VPN, чтобы не прервать рабочее соединение.") : QString();
         result[entry.id] = QVariantMap{{"canCheck", canCheck}, {"notice", notice}};
     }
@@ -155,6 +160,12 @@ void ConnectionsPageController::checkAllLocations()
     }
     m_health->checkLocations(ids);
 }
+void ConnectionsPageController::cancelChecks()
+{
+    const auto token = std::exchange(m_candidateToken, {});
+    m_health->cancel();
+    if (!token.isEmpty()) { m_session->candidatesMeasured(token, healthStatuses()); }
+}
 void ConnectionsPageController::refreshAll() { m_subscriptions->refreshAll(); m_session->refreshCatalogs(); }
 bool ConnectionsPageController::refreshService(const QString &id)
 {
@@ -170,8 +181,18 @@ bool ConnectionsPageController::removeService(const QString &id)
     const auto info = m_catalog->serviceInfo(id);
     if (info.isEmpty()) { return fail(tr("Подписка больше не доступна.")); }
     const bool removed = info.value("kind") == "http" ? m_subscriptions->removeSource(info.value("id").toString())
+        : info.value("kind") == "api" ? m_session->unlinkService(info.value("serverId").toString())
         : m_servers->removeServersChecked({info.value("serverId").toString()});
     if (!removed) { return fail(tr("Не удалось сохранить изменения. Подписка не удалена.")); }
+    m_error.clear(); emit errorChanged(); return true;
+}
+bool ConnectionsPageController::reloadServiceProfile(const QString &id)
+{
+    if (editingLocked()) { return fail(tr("Отключите VPN и дождитесь завершения проверок перед обновлением профиля.")); }
+    const auto info = m_catalog->serviceInfo(id);
+    if (info.value("kind") != "api" || !m_session->reloadProfile(info.value("serverId").toString())) {
+        return fail(tr("Не удалось запустить обновление профиля подключения."));
+    }
     m_error.clear(); emit errorChanged(); return true;
 }
 }

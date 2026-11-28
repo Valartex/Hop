@@ -313,6 +313,30 @@ or a server configuration</translation>
             <message><source>Добавьте ссылку подписки, ключ доступа или файл конфигурации.</source><translation>Add a subscription link, access key, or configuration file.</translation></message>
             <message><source>Развернуть %1</source><translation>Expand %1</translation></message>
             <message><source>Свернуть %1</source><translation>Collapse %1</translation></message>
+        <message>
+            <source>Обновить профиль подключения</source>
+            <translation>Reload connection profile</translation>
+        </message>
+        <message>
+            <source>Ошибка проверки</source>
+            <translation>Check failed</translation>
+        </message>
+        <message>
+            <source>Провайдер отказал из-за общего лимита устройств и файлов. Задержка сервера не измерялась.</source>
+            <translation>The shared device and configuration file limit has been reached. Server response time was not measured.</translation>
+        </message>
+        <message>
+            <source>Отдельный замер использовал бы ключ работающего туннеля. Текущая локация проверяется через само подключение.</source>
+            <translation>A separate check would reuse the active tunnel key. The current location is checked through its existing connection.</translation>
+        </message>
+        <message>
+            <source>Остановить</source>
+            <translation>Stop</translation>
+        </message>
+        <message>
+            <source>Остановить проверку времени ответа локаций</source>
+            <translation>Stop checking location response times</translation>
+        </message>
     </context>
     <context>
         <name>HopDialog</name>
@@ -596,6 +620,10 @@ Run a check or enable status updates in settings.</translation>
             <location line="+7" />
             <source>Закрыть</source>
             <translation>Close</translation>
+        </message>
+        <message>
+            <source>Ответ DNS через выбранную локацию</source>
+            <translation>DNS response through the selected location</translation>
         </message>
     </context>
     <context>
@@ -981,6 +1009,18 @@ Run a check or enable status updates in settings.</translation>
             <source>Закрыть</source>
             <translation>Close</translation>
         </message>
+        <message>
+            <source>Занято слотов</source>
+            <translation>Slots used</translation>
+        </message>
+        <message>
+            <source>Один слот используется регистрацией Hop, а не каждой локацией. Выгруженные файлы конфигурации учитываются отдельно.</source>
+            <translation>The Hop registration uses one slot, not one per location. Exported configuration files are counted separately.</translation>
+        </message>
+        <message>
+            <source>Все слоты заняты. Зарегистрированные устройства могут продолжать подключаться и менять локации. Для нового устройства или файла освободите слот у провайдера.</source>
+            <translation>All slots are in use. Registered devices can still connect and switch locations. Free a slot at the provider to add a new device or file.</translation>
+        </message>
     </context>
 
     <context>
@@ -1053,6 +1093,10 @@ Run a check or enable status updates in settings.</translation>
         </message>
             <message><source>Файл конфигурации</source><translation>Configuration file</translation></message>
         <message><source>Путь к файлу</source><translation>Path to file</translation></message>
+        <message>
+            <source>Отвязать это приложение от «%1» у провайдера и удалить подписку из Hop? Другие устройства и выгруженные файлы не затрагиваются.</source>
+            <translation>Unlink this app from “%1” at the provider and remove the subscription from Hop? Other devices and exported files are unaffected.</translation>
+        </message>
     </context>
     <context>
         <name>PageHopLocations</name>
@@ -1477,6 +1521,22 @@ Run a check or enable status updates in settings.</translation>
             <source>Не удалось сохранить изменения. Подписка не удалена.</source>
             <translation>Could not save changes. The subscription was not deleted.</translation>
         </message>
+        <message>
+            <source>Для проверки нужна действующая регистрация Hop в подписке. Дополнительные устройства и файлы конфигурации не создаются.</source>
+            <translation>Checks require an existing Hop registration in the subscription. No additional devices or configuration files are created.</translation>
+        </message>
+        <message>
+            <source>Отключите VPN и дождитесь завершения проверок перед обновлением профиля.</source>
+            <translation>Disconnect the VPN and wait for checks to finish before reloading the profile.</translation>
+        </message>
+        <message>
+            <source>Не удалось запустить обновление профиля подключения.</source>
+            <translation>Could not start reloading the connection profile.</translation>
+        </message>
+        <message>
+            <source>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</source>
+            <translation>A separate check using the active tunnel key and server may interrupt the connection. The active location is checked through the existing connection.</translation>
+        </message>
     </context>
     <context>
         <name>hop::HttpSubscriptionsController</name>
@@ -1650,6 +1710,34 @@ Run a check or enable status updates in settings.</translation>
             <location line="+14" />
             <source>Подключение не запущено, код %1</source>
             <translation>Connection not started, code %1</translation>
+        </message>
+        <message>
+            <source>Дождитесь завершения операции с подпиской.</source>
+            <translation>Wait for the subscription operation to finish.</translation>
+        </message>
+        <message>
+            <source>Отвязка устройства…</source>
+            <translation>Unlinking device…</translation>
+        </message>
+        <message>
+            <source>Обновление профиля подключения…</source>
+            <translation>Reloading connection profile…</translation>
+        </message>
+        <message>
+            <source>Не удалось запустить операцию с подпиской.</source>
+            <translation>Could not start the subscription operation.</translation>
+        </message>
+        <message>
+            <source>Устройство отвязано, подписка удалена из Hop.</source>
+            <translation>Device unlinked and subscription removed from Hop.</translation>
+        </message>
+        <message>
+            <source>Профиль подключения обновлён.</source>
+            <translation>Connection profile reloaded.</translation>
+        </message>
+        <message>
+            <source>Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.</source>
+            <translation>Could not confirm device unlinking and removal. The subscription remains in Hop; please retry.</translation>
         </message>
     </context>
     <context>
@@ -2063,6 +2151,29 @@ Remove the server from the app to continue.</translation>
         <message>
             <source>Текущие настройки Hop будут заменены данными резервной копии.</source>
             <translation>Current Hop settings will be replaced with the backup data.</translation>
+        </message>
+    </context>
+    <context>
+        <name>QObject</name>
+        <message>
+            <source>Сначала подключите Hop к подписке: для проверки нужна существующая регистрация устройства.</source>
+            <translation>Connect Hop to this subscription first: checks require an existing device registration.</translation>
+        </message>
+        <message>
+            <source>Регистрация Hop не подтверждена провайдером. Проверка остановлена, чтобы не занимать новый слот.</source>
+            <translation>The provider has not confirmed the Hop registration. Checks were stopped to avoid using another slot.</translation>
+        </message>
+        <message>
+            <source>Состав подключений подписки изменился во время проверки. Дальнейшие проверки остановлены.</source>
+            <translation>The subscription connections changed during the check. Further checks have been stopped.</translation>
+        </message>
+        <message>
+            <source>Исчерпан общий лимит устройств и файлов конфигурации подписки (1108).</source>
+            <translation>The shared subscription limit for devices and configuration files has been reached (1108).</translation>
+        </message>
+        <message>
+            <source> Отвяжите неиспользуемое устройство или отзовите ненужный файл в личном кабинете провайдера. Hop не освобождает чужие подключения автоматически.</source>
+            <translation> Unlink an unused device or revoke an unused file in the provider dashboard. Hop does not automatically revoke other connections.</translation>
         </message>
     </context>
 </TS>

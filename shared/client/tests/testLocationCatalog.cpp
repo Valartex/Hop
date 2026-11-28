@@ -1,4 +1,5 @@
 #include <QTest>
+#include <QSignalSpy>
 #include <QJsonDocument>
 #include <QUuid>
 #include "core/locations/locationCatalog.h"
@@ -8,6 +9,8 @@
 #include "core/locations/locationSearchModel.h"
 #include "core/subscriptions/subscriptionNaming.h"
 #include "vpnConnection.h"
+#include "core/locations/apiDeviceRegistration.h"
+#include "core/controllers/api/subscriptionController.h"
 
 class TestLocationCatalog : public QObject {
     Q_OBJECT
@@ -19,6 +22,37 @@ class TestLocationCatalog : public QObject {
         return value;
     }
 private slots:
+    void registrationCountsFilesAndDevicesAndIgnoresCountrySwitch()
+    {
+        const auto uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QJsonObject device { { "source_type", "gateway_account" }, { "installation_uuid", uuid }, { "server_country_code", "nl" } };
+        QJsonObject file { { "source_type", "native" }, { "server_country_code", "de" } };
+        QJsonObject account { { "active_device_count", 7 }, { "issued_configs", QJsonArray { device, file } } };
+        const auto before = hop::ApiDeviceRegistration::read(account);
+        QVERIFY(before.contains(uuid)); QVERIFY(!before.contains(QUuid::createUuid().toString()));
+        device.insert("server_country_code", "fr");
+        account.insert("issued_configs", QJsonArray { device, file });
+        QVERIFY(before.sameSlots(hop::ApiDeviceRegistration::read(account)));
+        account.insert("active_device_count", 8);
+        QVERIFY(!before.sameSlots(hop::ApiDeviceRegistration::read(account)));
+        account.insert("active_device_count", 7); file.insert("server_country_code", "nl");
+        account.insert("issued_configs", QJsonArray { device, file });
+        QVERIFY(!before.sameSlots(hop::ApiDeviceRegistration::read(account)));
+        QVERIFY(!hop::ApiDeviceRegistration::read(QJsonObject()).contains(uuid));
+    }
+
+    void premiumGracePeriodRespectsServerRevocation()
+    {
+        amnezia::ApiConfig api {};
+        api.serviceType = "external-premium";
+        api.subscription.endDate = QDateTime::currentDateTimeUtc().addSecs(-3600).toString(Qt::ISODate);
+        QVERIFY(!api.isSubscriptionExpired());
+        api.subscriptionExpiredByServer = true; QVERIFY(api.isSubscriptionExpired());
+        api.subscriptionExpiredByServer = false;
+        api.subscription.endDate = QDateTime::currentDateTimeUtc().addSecs(-25 * 3600).toString(Qt::ISODate);
+        QVERIFY(api.isSubscriptionExpired());
+    }
+
     void priorityColumnsKeepSubscriptionAndLocationSeparate()
     {
         SecureQSettings settings("Hop-Priority-Columns", "memory", nullptr, true, false);
@@ -207,6 +241,45 @@ private slots:
         QVERIFY(limit.contains("1108")); QVERIFY(limit.contains(QStringLiteral("7 из 7")));
     }
 #ifdef Q_OS_WIN
+    void profileReloadAndUnlinkPreserveSubscriptionOnProviderFailure()
+    {
+        SecureQSettings settings("Hop-Provider-Operations", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); SecureAppSettingsRepository appSettings(&settings);
+        ImportController importer(&servers, nullptr);
+        const auto base = amnezia::NativeServerConfig::fromJson(native(importer, "test", "source"));
+        amnezia::ApiV2ServerConfig api {};
+        api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+        api.defaultContainer = base.defaultContainer; api.containers = base.containers;
+        api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "vless"; api.apiConfig.serverCountryCode = "nl";
+        api.apiConfig.availableCountries = QJsonArray { QJsonObject { { "server_country_code", "nl" } } };
+        servers.addServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        hop::LocationCatalog catalog(&servers, &settings);
+        VpnConnection vpn(nullptr, nullptr); ConnectionController connection(&servers, &appSettings, &vpn);
+        hop::LocationCoordinator coordinator(&catalog, &servers, &appSettings, &connection, &vpn, nullptr,
+            QCoreApplication::applicationDirPath() + "/hop_fake_provider.exe");
+        QSignalSpy operations(&coordinator, &hop::LocationCoordinator::serviceOperationFinished);
+        QSignalSpy blocked(&coordinator, &hop::LocationCoordinator::preparationFailed);
+        QVERIFY(coordinator.reloadProfile("api")); coordinator.toggleConnection();
+        QVERIFY(!coordinator.running()); QCOMPARE(blocked.size(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 1, 5000); QVERIFY(operations.last().at(1).toBool());
+        QVERIFY(!servers.apiV2Config("api")->apiConfig.publicKey.expiresAt.isEmpty());
+        api = *servers.apiV2Config("api"); api.description = "probe-error";
+        servers.editServer("api", api.toJson(), servers.serverKind("api"));
+        const auto before = servers.apiV2Config("api")->toJson();
+        QVERIFY(coordinator.reloadProfile("api")); QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 2, 5000);
+        QVERIFY(!operations.last().at(1).toBool()); QCOMPARE(servers.apiV2Config("api")->toJson(), before);
+        QVERIFY(coordinator.unlinkService("api")); QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 3, 5000);
+        QVERIFY(!operations.last().at(1).toBool()); QVERIFY(servers.apiV2Config("api"));
+        const auto identity = appSettings.getInstallationUuid(false);
+        settings.remove("Conf/installationUuid");
+        QVERIFY(!coordinator.unlinkService("api")); QVERIFY(appSettings.getInstallationUuid(false).isEmpty());
+        QCOMPARE(operations.size(), 3); QVERIFY(servers.apiV2Config("api"));
+        settings.setValue("Conf/installationUuid", identity);
+        api.description = "working"; servers.editServer("api", api.toJson(), servers.serverKind("api"));
+        QVERIFY(coordinator.unlinkService("api")); QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 4, 5000);
+        QVERIFY(operations.last().at(1).toBool()); QVERIFY(!servers.apiV2Config("api"));
+    }
+
     void providerCatalogUpdatesRowsAndExposesFailure()
     {
         SecureQSettings settings("Hop-Catalog-Process", "memory", nullptr, false, false);
@@ -229,6 +302,14 @@ private slots:
         QCOMPARE(info.value("activeConfigurations").toInt(), 7);
         QCOMPARE(info.value("maxConfigurations").toInt(), 7);
         QVERIFY(!info.contains("auth_data"));
+        api = *servers.apiV2Config("api"); api.description = "catalog-expired"; api.apiConfig.subscriptionExpiredByServer = true;
+        servers.editServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        coordinator.refreshCatalog("api"); QTRY_VERIFY(!coordinator.refreshing());
+        QVERIFY(servers.apiV2Config("api")->apiConfig.subscriptionExpiredByServer);
+        api = *servers.apiV2Config("api"); api.description = "renewed";
+        servers.editServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        coordinator.refreshCatalog("api"); QTRY_VERIFY(!coordinator.refreshing());
+        QVERIFY(!servers.apiV2Config("api")->apiConfig.subscriptionExpiredByServer);
         api = *servers.apiV2Config("api"); api.description = "catalog-error";
         servers.editServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
         coordinator.refreshCatalog("api");

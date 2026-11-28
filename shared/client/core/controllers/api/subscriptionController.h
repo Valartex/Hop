@@ -4,6 +4,7 @@
 #include <QJsonObject>
 #include <QByteArray>
 #include <QFuture>
+#include <functional>
 
 #include "core/utils/errorCodes.h"
 #include "core/utils/routeModes.h"
@@ -16,6 +17,7 @@ class ServersController;
 class SubscriptionController
 {
 public:
+    using RequestExecutor = std::function<ErrorCode(const QString &, const QJsonObject &, QByteArray &)>;
     struct ProtocolData
     {
         QString certRequest;
@@ -33,11 +35,12 @@ public:
     };
 
     explicit SubscriptionController(SecureServersRepository* serversRepository,
-                                     SecureAppSettingsRepository* appSettingsRepository);
+                                     SecureAppSettingsRepository* appSettingsRepository, RequestExecutor requestExecutor = {});
 
     static ProtocolData generateProtocolData(const QString &protocol);
 
     static QString publicKeyForProtocol(const QString &protocol, const ProtocolData &protocolData);
+    static bool diagnosticProtocolData(const amnezia::ApiV2ServerConfig &server, ProtocolData &keys);
 
     ErrorCode importServiceFromGateway(const QString &userCountryCode, const QString &serviceType,
                                       const QString &serviceProtocol, const ProtocolData &protocolData,
@@ -46,7 +49,12 @@ public:
                                      const QString &serviceProtocol, const QString &email);
 
     ErrorCode updateServiceFromGateway(const QString &serverId, const QString &newCountryCode, bool isConnectEvent,
-                                       CaptchaInfo *captchaInfoOut = nullptr, ProtocolData *usedProtocolDataOut = nullptr);
+                                       CaptchaInfo *captchaInfoOut = nullptr, ProtocolData *usedProtocolDataOut = nullptr,
+                                       const ProtocolData *existingProtocolData = nullptr);
+
+    // Только существующая регистрация: без native_config, новых UUID и замены ключа.
+    ErrorCode prepareDiagnosticProfile(const QString &serverId, const QString &country, QString &detail, bool *stopService = nullptr);
+    ErrorCode unlinkCurrentRegistration(const QString &serverId);
 
     ErrorCode resolveUpdateServiceCaptcha(const QString &serverId, const QString &newCountryCode, bool isConnectEvent,
                                           const ProtocolData &protocolData, const QString &captchaId,
@@ -100,6 +108,7 @@ private:
 
     SecureServersRepository* m_serversRepository;
     SecureAppSettingsRepository* m_appSettingsRepository;
+    RequestExecutor m_requestExecutor;
 };
 
 #endif // SUBSCRIPTIONCONTROLLER_H

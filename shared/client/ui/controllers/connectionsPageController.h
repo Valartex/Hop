@@ -26,8 +26,10 @@ public:
     QString lastError() const { return m_error; }
     Q_INVOKABLE bool checkLocation(const QString &id);
     Q_INVOKABLE void checkAllLocations();
+    Q_INVOKABLE void cancelChecks();
     Q_INVOKABLE void refreshAll();
     Q_INVOKABLE bool refreshService(const QString &id);
+    Q_INVOKABLE bool reloadServiceProfile(const QString &id);
     Q_INVOKABLE bool removeService(const QString &id);
 signals:
     void changed();

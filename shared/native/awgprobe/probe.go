@@ -313,6 +313,21 @@ func probeProtected(ctx context.Context, p profile, statistics map[string]any, p
 		return -1, errors.New("DNS socket")
 	}
 	defer connection.Close()
+	return measureDNSResponse(ctx, connection, statistics)
+}
+
+func measureDNSResponse(ctx context.Context, connection net.Conn, statistics map[string]any) (int64, error) {
+	// Первый обмен подтверждает handshake и готовность профиля. Его длительность
+	// не должна попадать в задержку сервера и влиять на выбор быстрой локации.
+	started := time.Now()
+	if _, err := exchangeDNS(ctx, connection); err != nil {
+		return -1, err
+	}
+	statistics["establishMs"] = time.Since(started).Milliseconds()
+	return exchangeDNS(ctx, connection)
+}
+
+func exchangeDNS(ctx context.Context, connection net.Conn) (int64, error) {
 	if deadline, ok := ctx.Deadline(); ok {
 		connection.SetDeadline(deadline)
 	}
@@ -382,7 +397,7 @@ func RunProtected(reader io.Reader, writer io.Writer, protect func(int) bool) in
 		json.NewEncoder(writer).Encode(map[string]any{"ok": false, "unsupported": true, "latencyMs": -1})
 		return 4
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
 	defer cancel()
 	statistics := map[string]any{}
 	latency, err := probeProtected(ctx, p, statistics, protect)

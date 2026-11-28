@@ -2,12 +2,64 @@ package awgprobe
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
+	"net"
 	"strings"
 	"testing"
+	"time"
 
 	"golang.org/x/net/dns/dnsmessage"
 )
+
+func TestResponseTimeExcludesTunnelEstablishment(t *testing.T) {
+	client, server := net.Pipe()
+	defer client.Close()
+	defer server.Close()
+	errors := make(chan error, 1)
+	go func() {
+		buffer := make([]byte, 4096)
+		for index := 0; index < 2; index++ {
+			size, err := server.Read(buffer)
+			if err != nil {
+				errors <- err
+				return
+			}
+			var query dnsmessage.Message
+			if err := query.Unpack(buffer[:size]); err != nil {
+				errors <- err
+				return
+			}
+			if index == 0 {
+				time.Sleep(500 * time.Millisecond)
+			}
+			response := dnsmessage.Message{Header: dnsmessage.Header{ID: query.ID, Response: true, RCode: dnsmessage.RCodeNameError}, Questions: query.Questions}
+			packet, err := response.Pack()
+			if err != nil {
+				errors <- err
+				return
+			}
+			if _, err := server.Write(packet); err != nil {
+				errors <- err
+				return
+			}
+		}
+		errors <- nil
+	}()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	statistics := map[string]any{}
+	latency, err := measureDNSResponse(ctx, client, statistics)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if statistics["establishMs"].(int64) < 450 || latency >= 250 {
+		t.Fatalf("setup included in response time: setup=%v latency=%d", statistics["establishMs"], latency)
+	}
+	if err := <-errors; err != nil {
+		t.Fatal(err)
+	}
+}
 
 func syntheticProfile() string {
 	key := base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32))

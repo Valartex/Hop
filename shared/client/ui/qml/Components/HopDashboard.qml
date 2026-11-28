@@ -64,9 +64,11 @@ Rectangle {
     signal locationHealthRequested(string locationId)
     signal locationStatsRequested(string locationId)
     signal serviceRefreshRequested(string serviceId)
+    signal serviceReloadRequested(string serviceId)
     signal serviceRemoveRequested(string serviceId)
     signal refreshRequested
     signal healthRequested
+    signal healthCancelRequested
     signal releaseProtectionRequested
     signal poolLocationRequested(string locationId)
     signal restrictedLocationRequested(string locationId, bool enabled)
@@ -266,11 +268,10 @@ Rectangle {
             ActionButton {
                 objectName: "hopHealthButton"
                 visible: root.healthAvailable
-                enabled: !root.healthBusy
-                text: root.healthBusy ? qsTr("Проверка…") : qsTr("Проверить")
-                onClicked: root.healthRequested()
+                text: root.healthBusy ? qsTr("Остановить") : qsTr("Проверить")
+                onClicked: root.healthBusy ? root.healthCancelRequested() : root.healthRequested()
                 ToolTip.visible: hovered
-                ToolTip.text: qsTr("Проверить доступность локаций и время ответа")
+                ToolTip.text: root.healthBusy ? qsTr("Остановить проверку времени ответа локаций") : qsTr("Проверить доступность локаций и время ответа")
             }
         }
 
@@ -533,6 +534,13 @@ Rectangle {
                                             onTriggered: root.serviceRefreshRequested(serviceSection.section)
                                         }
                                         HopMenuItem {
+                                            objectName: "hopServiceReload_" + serviceSection.section
+                                            text: qsTr("Обновить профиль подключения")
+                                            visible: serviceSection.actions.isApi === true
+                                            enabled: serviceSection.actions.canReload === true
+                                            onTriggered: root.serviceReloadRequested(serviceSection.section)
+                                        }
+                                        HopMenuItem {
                                             objectName: "hopServiceRemove_" + serviceSection.section
                                             text: qsTr("Удалить подписку…")
                                             enabled: serviceSection.actions.canRemove === true
@@ -653,11 +661,11 @@ Rectangle {
                                 objectName: "hopHealthStatus_" + serverRow.sourceIndex
                                 Layout.fillWidth: true
                                 horizontalAlignment: Text.AlignHCenter
-                                text: serverRow.health.state === "reachable" ? serverRow.health.latencyMs + qsTr(" мс") : serverRow.health.state === "unreachable" ? qsTr("Нет ответа") : serverRow.health.state === "configuration-limit" ? qsTr("Лимит подписки") : serverRow.health.state === "checking" ? qsTr("Проверка") : serverRow.health.state === "stale" ? qsTr("Устарело") : serverRow.health.state === "deferred" ? qsTr("После VPN") : serverRow.health.state === "unsupported" ? "—" : qsTr("Не проверено")
+                                text: serverRow.health.state === "reachable" ? serverRow.health.latencyMs + qsTr(" мс") : serverRow.health.state === "unreachable" ? qsTr("Нет ответа") : serverRow.health.state === "configuration-limit" ? qsTr("Лимит подписки") : serverRow.health.state === "error" ? qsTr("Ошибка проверки") : serverRow.health.state === "checking" ? qsTr("Проверка") : serverRow.health.state === "stale" ? qsTr("Устарело") : serverRow.health.state === "deferred" ? qsTr("После VPN") : serverRow.health.state === "unsupported" ? "—" : qsTr("Не проверено")
                                 color: serverRow.health.state === "configuration-limit" ? HopStyle.danger : root.secondaryTextColor
                                 font.pixelSize: 11
-                                ToolTip.visible: healthHover.hovered && ["configuration-limit", "deferred", "unsupported"].indexOf(serverRow.health.state) >= 0
-                                ToolTip.text: serverRow.health.state === "configuration-limit" ? qsTr("Провайдер отказал из-за лимита конфигураций. Задержка сервера не измерялась.") : serverRow.health.state === "deferred" ? qsTr("Проверка AWG доступна при отключённом VPN, чтобы не прервать текущее соединение.") : serverRow.health.state === "unsupported" ? qsTr("Для этого профиля нет безопасной проверки доступности. Подключение можно проверить вручную.") : ""
+                                ToolTip.visible: healthHover.hovered && ["error", "configuration-limit", "deferred", "unsupported"].indexOf(serverRow.health.state) >= 0
+                                ToolTip.text: serverRow.health.state === "error" ? serverRow.health.detail || "" : serverRow.health.state === "configuration-limit" ? qsTr("Провайдер отказал из-за общего лимита устройств и файлов. Задержка сервера не измерялась.") : serverRow.health.state === "deferred" ? qsTr("Отдельный замер использовал бы ключ работающего туннеля. Текущая локация проверяется через само подключение.") : serverRow.health.state === "unsupported" ? qsTr("Для этого профиля нет безопасной проверки доступности. Подключение можно проверить вручную.") : ""
                                 HoverHandler {
                                     id: healthHover
                                 }

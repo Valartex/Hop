@@ -36,6 +36,7 @@
 #include "runtimeDeploymentVmProbe.h"
 #include "selectionVmProbe.h"
 #include "providerVmProbe.h"
+#include "apiDiagnosticsVmProbe.h"
 #include "bootGuardVmProbe.h"
 #include "awgEndpointVmProbe.h"
 #include "datasetVmProbe.h"
@@ -82,6 +83,14 @@ int main(int argc, char **argv)
     if (!isVirtualBoxGuest()) {
         output << "This network test is restricted to a VirtualBox guest" << Qt::endl;
         return 2;
+    }
+    QFile input;
+    if (!input.open(stdin, QIODevice::ReadOnly)) { return 2; }
+    const QUrl url(QString::fromUtf8(input.readLine(16385)).trimmed(), QUrl::StrictMode);
+    bool extraRequested = false;
+    const auto extra = extraVmInput(extraRequested);
+    if (extraRequested && extra.contains(QStringLiteral("# HopApiDiagnosticsTest")) && guestHopProcessIsRunning()) {
+        output << "Close Hop in guest before testing the saved registration; network unchanged" << Qt::endl; return 6;
     }
     const auto bootObservation = inspectPreparedBootGuard(output);
     QProcess initialRecovery;
@@ -131,15 +140,11 @@ int main(int argc, char **argv)
             || QDir::cleanPath(QDir::fromNativeSeparators(QString::fromWCharArray(image.data(), size))).compare(
                 QDir::cleanPath(app.applicationDirPath() + QStringLiteral("/Hop-service.exe")), Qt::CaseInsensitive) != 0) { return 2; }
     }
-    QFile input;
-    if (!input.open(stdin, QIODevice::ReadOnly)) { return 2; }
-    const QUrl url(QString::fromUtf8(input.readLine(16385)).trimmed(), QUrl::StrictMode);
-    bool extraRequested = false;
-    const auto extra = extraVmInput(extraRequested);
     if (extraRequested) {
         if (!extra.startsWith(QStringLiteral("vpn://")) && !extra.startsWith(QStringLiteral("[Interface]"))) {
             output << "Extra VM key delivery failed" << Qt::endl; return 6;
         }
+        if (extra.contains(QStringLiteral("# HopApiDiagnosticsTest"))) { return probeApiDiagnosticsInVm(extra, output); }
         if (extra.endsWith(QStringLiteral("# HopProviderTest"))) { return probeProviderInVm(extra.left(extra.lastIndexOf(QLatin1Char('\n'))).trimmed(), url, output); }
         if (extra.contains(QStringLiteral("# HopControlLeaseTest"))) { return probeControlLeaseInVm(output, serviceProcess); }
         if (extra.contains(QStringLiteral("# HopDirectUdpLeaseTest"))) { return probeDirectUdpLeaseInVm(extra, output); }

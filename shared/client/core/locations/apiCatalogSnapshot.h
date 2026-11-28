@@ -64,8 +64,8 @@ inline QString providerFailureMessage(int code, bool captcha = false, int used =
     if (captcha) { return QObject::tr("Сервис запрашивает CAPTCHA. Требуется подтверждение у провайдера."); }
     if (code == int(amnezia::ErrorCode::ApiConfigLimitError)) {
         const auto count = maximum > 0 ? QObject::tr(" Занято %1 из %2.").arg(used).arg(maximum) : QString();
-        return QObject::tr("Исчерпан лимит конфигураций подписки (1108).") + count
-            + QObject::tr(" Освободите ненужную конфигурацию у провайдера или импортируйте готовый конфигурационный файл. Hop ничего не удаляет автоматически.");
+        return QObject::tr("Исчерпан общий лимит устройств и файлов конфигурации подписки (1108).") + count
+            + QObject::tr(" Отвяжите неиспользуемое устройство или отзовите ненужный файл в личном кабинете провайдера. Hop не освобождает чужие подключения автоматически.");
     }
     if (code <= 0) { return QObject::tr("Не удалось получить ответ сервиса. Проверьте сеть и обновите подписку."); }
     return QObject::tr("Сервис отказал в подготовке подключения, код %1.").arg(code);

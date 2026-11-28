@@ -32,7 +32,7 @@ HopDialog {
             DetailValue { text: root.info.locations || 0 }
             Label { text: qsTr("Протокол"); color: HopStyle.muted }
             DetailValue { text: root.info.protocol || "—" }
-            Label { visible: root.info.kind === "api"; text: qsTr("Конфигурации"); color: HopStyle.muted }
+            Label { visible: root.info.kind === "api"; text: qsTr("Занято слотов"); color: HopStyle.muted }
             DetailValue { visible: root.info.kind === "api"; text: root.info.maxConfigurations > 0 ? qsTr("%1 из %2").arg(root.info.activeConfigurations).arg(root.info.maxConfigurations) : qsTr("Нет данных") }
             Label { visible: !!root.info.validUntil; text: qsTr("Действует до"); color: HopStyle.muted }
             DetailValue { visible: !!root.info.validUntil; text: root.info.validUntil ? Qt.formatDateTime(new Date(root.info.validUntil), "dd.MM.yyyy") : "" }
@@ -42,15 +42,15 @@ HopDialog {
         Label {
             Layout.fillWidth: true
             visible: root.info.kind === "api" && !root.info.hasConfiguration
-            text: qsTr("Конфигурация выбранной локации будет получена при подключении. Загрузка списка локаций не расходует лимит подписки.")
+            text: qsTr("Один слот используется регистрацией Hop, а не каждой локацией. Выгруженные файлы конфигурации учитываются отдельно.")
             color: HopStyle.muted
             wrapMode: Text.WordWrap
         }
         Label {
             Layout.fillWidth: true
             visible: root.info.maxConfigurations > 0 && root.info.activeConfigurations >= root.info.maxConfigurations
-            text: qsTr("Лимит конфигураций исчерпан. Для нового подключения освободите ненужную конфигурацию у провайдера или импортируйте готовый файл.")
-            color: HopStyle.danger
+            text: qsTr("Все слоты заняты. Зарегистрированные устройства могут продолжать подключаться и менять локации. Для нового устройства или файла освободите слот у провайдера.")
+            color: HopStyle.muted
             wrapMode: Text.WordWrap
         }
         Label {

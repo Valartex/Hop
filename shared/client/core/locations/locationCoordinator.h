@@ -29,6 +29,9 @@ public:
     Q_INVOKABLE void disconnectManually();
     Q_INVOKABLE void refreshCatalogs();
     Q_INVOKABLE void refreshCatalog(const QString &serviceId);
+    bool reloadProfile(const QString &serviceId);
+    bool unlinkService(const QString &serviceId);
+    void refreshProfileBeforeRetry(const QString &serviceId);
     Q_INVOKABLE bool checkCurrentLocation(const QString &id);
     void forgetInactiveHealth(const QString &id);
     QVariantMap catalogStatuses() const { return m_catalogStatuses; }
@@ -43,6 +46,7 @@ signals:
     void preparationFailed(const QString &message);
     void trafficRatesChanged();
     void physicalNetworkChanged();
+    void serviceOperationFinished(const QString &id, bool successful, const QString &message);
 private:
     void attempt(const QString &id, const QString &token);
     void open(const QString &id, const QString &token, const QString &resolvedEndpoint = QString());
@@ -50,6 +54,7 @@ private:
     void cancelProcesses();
     void drainCatalog();
     void saveGatewayState(const QJsonObject &response);
+    bool enqueueServiceOperation(const QString &id, const QString &action);
     LocationCatalog *m_catalog;
     SecureServersRepository *m_servers;
     SecureAppSettingsRepository *m_appSettings;
@@ -60,6 +65,8 @@ private:
     QPointer<PlatformTask> m_catalogProcess;
     QStringList m_catalogQueue;
     QString m_catalogCurrent;
+    QHash<QString, QString> m_serviceActions;
+    QSet<QString> m_forceProfiles;
     QString m_reportedPreparationError;
     QTimer m_catalogTimer;
     QTimer m_statusTimer;

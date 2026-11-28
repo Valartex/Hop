@@ -108,12 +108,14 @@ PageType {
         onBackupRequested: PageController.goToPage(PageEnum.PageSettingsBackup)
         onRefreshRequested: if (root.actions) root.actions.refreshAll()
         onServiceRefreshRequested: function(id) { if (root.actions && !root.actions.refreshService(id)) PageController.showErrorMessage(root.actions.lastError) }
+        onServiceReloadRequested: function(id) { if (root.actions && !root.actions.reloadServiceProfile(id)) PageController.showErrorMessage(root.actions.lastError) }
         onServiceRemoveRequested: function(id) {
             removeDialog.serviceId = id
             removeDialog.serviceName = (root.locations.serviceInfo(id) || {}).name || id
             removeDialog.open()
         }
         onHealthRequested: if (root.actions) root.actions.checkAllLocations()
+        onHealthCancelRequested: if (root.actions) root.actions.cancelChecks()
         onPoolLocationRequested: function(id) { if (root.locations) root.locations.toggleMembership(id) }
         onRestrictedLocationRequested: function(id, enabled) { if (root.locations) root.locations.setRestrictedLocation(id, enabled) }
         onSelectRequested: function(row) {
@@ -270,7 +272,9 @@ PageType {
         width: Math.min(460, root.width - 32)
         Label {
             width: parent.width
-            text: qsTr("Удалить «%1» и её локации из Hop? Данные у провайдера останутся без изменений.").arg(removeDialog.serviceName)
+            text: root.locations && root.locations.serviceInfo(removeDialog.serviceId).kind === "api"
+                ? qsTr("Отвязать это приложение от «%1» у провайдера и удалить подписку из Hop? Другие устройства и выгруженные файлы не затрагиваются.").arg(removeDialog.serviceName)
+                : qsTr("Удалить «%1» и её локации из Hop? Данные у провайдера останутся без изменений.").arg(removeDialog.serviceName)
             textFormat: Text.PlainText
             wrapMode: Text.WordWrap
         }

@@ -201,9 +201,11 @@ void CoreController::initCoreControllers()
     m_endpointHealthController = new hop::EndpointHealthController(m_serversRepository, this, {}, {},
         !m_settings->persistenceEnabled() || QStandardPaths::isTestModeEnabled() ? QString()
             : QStandardPaths::writableLocation(QStandardPaths::AppLocalDataLocation) + QStringLiteral("/health-history"));
+    m_endpointHealthController->configureProvider(m_appSettingsRepository);
     connect(m_connectionController, &ConnectionController::connectionStateChanged, this, [this](Vpn::ConnectionState state) {
         m_endpointTransportActive = state != Vpn::Disconnected;
-        m_endpointHealthController->setTunnelActive(m_endpointTransportActive || (m_locationCoordinator && m_locationCoordinator->running()));
+        m_endpointHealthController->setTunnelActive(m_endpointTransportActive || (m_locationCoordinator && m_locationCoordinator->running()),
+            m_locationCoordinator ? m_locationCoordinator->activeId() : QString());
     });
 #if defined(Q_OS_WIN) || defined(Q_OS_ANDROID)
     if (QStringLiteral(APPLICATION_NAME) == QStringLiteral("Hop")) {
@@ -252,7 +254,7 @@ void CoreController::initCoreControllers()
         setQmlContextProperty("RefreshPreferences", new hop::RefreshPreferences(m_settings, m_httpSubscriptionsController,
             m_locationCoordinator, m_endpointHealthController, this));
         connect(m_locationCoordinator, &hop::SelectionSession::changed, this, [this]() {
-            m_endpointHealthController->setTunnelActive(m_endpointTransportActive || m_locationCoordinator->running());
+            m_endpointHealthController->setTunnelActive(m_endpointTransportActive || m_locationCoordinator->running(), m_locationCoordinator->activeId());
             if (!m_locationCoordinator->running()) { m_policyRestartPending = false; }
             else if (m_policyRestartPending && (m_locationCoordinator->state() == hop::SelectionSession::Healthy || m_locationCoordinator->state() == hop::SelectionSession::Verifying)) {
                 m_policyRestartPending = false;

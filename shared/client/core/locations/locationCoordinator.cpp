@@ -151,6 +151,7 @@ void LocationCoordinator::cancelProcesses()
 }
 void LocationCoordinator::toggleConnection()
 {
+    if (!m_serviceActions.isEmpty()) { emit preparationFailed(tr("Дождитесь завершения операции с подпиской.")); return; }
     if (running() || m_connection->isConnected() || m_transportBusy) { disconnectManually(); }
     else { m_reportedPreparationError.clear(); start(); }
 }
@@ -179,6 +180,21 @@ void LocationCoordinator::refreshCatalog(const QString &id)
     drainCatalog();
 }
 
+bool LocationCoordinator::enqueueServiceOperation(const QString &id, const QString &action)
+{
+    if (running() || m_connection->isConnected() || m_transportBusy || refreshing() || !m_servers->apiV2Config(id)) { return false; }
+    if (action == QStringLiteral("unlink") && QUuid(m_appSettings->getInstallationUuid(false)).isNull()) { return false; }
+    m_serviceActions.insert(id, action); m_catalogQueue.append(id);
+    emit catalogRefreshChanged(); drainCatalog(); return true;
+}
+bool LocationCoordinator::reloadProfile(const QString &id) { return enqueueServiceOperation(id, QStringLiteral("reload")); }
+bool LocationCoordinator::unlinkService(const QString &id) { return enqueueServiceOperation(id, QStringLiteral("unlink")); }
+void LocationCoordinator::refreshProfileBeforeRetry(const QString &id)
+{
+    m_forceProfiles.insert(id);
+    refreshCatalog(id);
+}
+
 void LocationCoordinator::drainCatalog()
 {
     if (!hasNetworkForVpn()) { return; }
@@ -186,14 +202,19 @@ void LocationCoordinator::drainCatalog()
     const auto id = m_catalogQueue.takeFirst();
     const auto api = m_servers->apiV2Config(id);
     if (!api) { QTimer::singleShot(0, this, &LocationCoordinator::drainCatalog); emit catalogRefreshChanged(); return; }
+    const auto action = m_serviceActions.value(id, QStringLiteral("catalog"));
+    const auto fingerprint = QCryptographicHash::hash(QJsonDocument(api->toJson()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
+    const auto selected = m_catalog->entry(m_catalog->selectedId());
+    const auto country = selected && selected->serverId == id ? selected->apiCountry : api->apiConfig.serverCountryCode;
     const auto auth = QCryptographicHash::hash(QJsonDocument(api->authData.toJson()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256);
-    const QJsonObject request { { QStringLiteral("action"), QStringLiteral("catalog") }, { QStringLiteral("server"), api->toJson() },
-        { QStringLiteral("installation"), m_appSettings->getInstallationUuid(true) }, { QStringLiteral("gateway"), m_appSettings->getGatewayEndpoint() },
+    const QJsonObject request { { QStringLiteral("action"), action }, { QStringLiteral("server"), api->toJson() }, { QStringLiteral("country"), country },
+        { QStringLiteral("installation"), m_appSettings->getInstallationUuid(action != QStringLiteral("unlink")) }, { QStringLiteral("gateway"), m_appSettings->getGatewayEndpoint() },
         { QStringLiteral("strict"), m_appSettings->isStrictKillSwitchEnabled() },
         { QStringLiteral("gatewayState"), QString::fromLatin1(m_appSettings->readGatewayProxyUrls(QStringLiteral("agw_state")).toBase64()) } };
     auto *process = new PlatformTask(this); m_catalogProcess = process; m_catalogCurrent = id;
     m_catalogStatuses.insert(id, QVariantMap { { QStringLiteral("state"), QStringLiteral("loading") },
-        { QStringLiteral("message"), tr("Загрузка локаций…") } });
+        { QStringLiteral("message"), action == QStringLiteral("unlink") ? tr("Отвязка устройства…")
+            : action == QStringLiteral("reload") ? tr("Обновление профиля подключения…") : tr("Загрузка локаций…") } });
     process->setProgram(m_providerPath); process->setArguments({ QStringLiteral("--provider-task") });
     process->setProcessEnvironment(controlPlane::environment());
     const auto input = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
@@ -205,20 +226,44 @@ void LocationCoordinator::drainCatalog()
         if (collected->size() + bytes.size() > 2 * 1024 * 1024) { collected->clear(); process->kill(); }
         else { collected->append(bytes); }
     });
-    connect(process, &QProcess::errorOccurred, this, [this, process, id](QProcess::ProcessError error) {
+    connect(process, &QProcess::errorOccurred, this, [this, process, id, action](QProcess::ProcessError error) {
         if (error != QProcess::FailedToStart) { return; }
         if (m_catalogProcess == process) { m_catalogProcess = nullptr; m_catalogCurrent.clear(); }
         m_catalogStatuses.insert(id, QVariantMap { { QStringLiteral("state"), QStringLiteral("error") },
             { QStringLiteral("message"), tr("Не удалось запустить обновление локаций.") } });
-        process->deleteLater(); emit catalogRefreshChanged(); emit catalogRefreshFinished(id, false); QTimer::singleShot(500, this, &LocationCoordinator::drainCatalog);
+        m_serviceActions.remove(id);
+        process->deleteLater(); emit catalogRefreshChanged();
+        if (action == QStringLiteral("catalog")) { emit catalogRefreshFinished(id, false); }
+        else { emit serviceOperationFinished(id, false, tr("Не удалось запустить операцию с подпиской.")); }
+        QTimer::singleShot(500, this, &LocationCoordinator::drainCatalog);
     });
-    connect(process, &QProcess::finished, this, [this, process, collected, id, auth](int code, QProcess::ExitStatus status) {
+    connect(process, &QProcess::finished, this, [this, process, collected, id, auth, action, fingerprint, country](int code, QProcess::ExitStatus status) {
         collected->append(process->readAllStandardOutput());
         if (m_catalogProcess == process) { m_catalogProcess = nullptr; m_catalogCurrent.clear(); }
         process->deleteLater();
         const auto response = collected->size() <= 2 * 1024 * 1024 ? QJsonDocument::fromJson(*collected).object() : QJsonObject();
         if (status == QProcess::NormalExit) { saveGatewayState(response); }
         auto current = m_servers->apiV2Config(id);
+        if (action != QStringLiteral("catalog")) {
+            m_serviceActions.remove(id);
+            bool valid = code == 0 && status == QProcess::NormalExit && response.value(QStringLiteral("code")).toInt(-1) == 0 && current
+                && QCryptographicHash::hash(QJsonDocument(current->toJson()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256) == fingerprint;
+            if (valid && action == QStringLiteral("unlink")) {
+                valid = m_servers->removeServersChecked({ id }); m_forceProfiles.remove(id);
+            } else if (valid) {
+                const auto server = response.value(QStringLiteral("server")).toObject();
+                const auto prepared = amnezia::ApiV2ServerConfig::fromJson(server);
+                valid = serverConfigUtils::isConfigFormatVersionSupported(server) && serverConfigUtils::configTypeFromJson(server) == m_servers->serverKind(id)
+                    && prepared.hasContainers() && prepared.apiConfig.serverCountryCode == country;
+                if (valid) { m_servers->editServer(id, server, m_servers->serverKind(id)); m_forceProfiles.remove(id); }
+            }
+            const auto message = valid ? action == QStringLiteral("unlink") ? tr("Устройство отвязано, подписка удалена из Hop.") : tr("Профиль подключения обновлён.")
+                : action == QStringLiteral("unlink") ? tr("Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.")
+                : providerFailureMessage(response.value(QStringLiteral("code")).toInt(-1), response.value(QStringLiteral("captchaRequired")).toBool());
+            m_catalogStatuses.insert(id, QVariantMap { { QStringLiteral("state"), valid ? QStringLiteral("ready") : QStringLiteral("error") }, { QStringLiteral("message"), message } });
+            emit catalogRefreshChanged(); emit serviceOperationFinished(id, valid, message);
+            QTimer::singleShot(0, this, &LocationCoordinator::drainCatalog); return;
+        }
         const auto account = response.value(QStringLiteral("account")).toObject();
         QString catalogError;
         const auto countries = readApiCountries(account, catalogError);
@@ -231,7 +276,12 @@ void LocationCoordinator::drainCatalog()
             if (account.value(apiDefs::key::activeDeviceCount).isDouble()) { current->apiConfig.activeDeviceCount = account.value(apiDefs::key::activeDeviceCount).toInt(); }
             if (account.value(apiDefs::key::maxDeviceCount).isDouble()) { current->apiConfig.maxDeviceCount = account.value(apiDefs::key::maxDeviceCount).toInt(); }
             const auto end = account.value(apiDefs::key::subscriptionEndDate).toString();
-            if (!end.isEmpty()) { current->apiConfig.subscription.endDate = end; }
+            if (!end.isEmpty()) {
+                current->apiConfig.subscription.endDate = end;
+                // Чтение аккаунта не отменяет явный отказ сервера в период дополнительных суток.
+                const auto renewed = QDateTime::fromString(end, Qt::ISODate);
+                if (renewed.isValid() && renewed > QDateTime::currentDateTimeUtc()) { current->apiConfig.subscriptionExpiredByServer = false; }
+            }
             m_servers->editServer(id, current->toJson(), m_servers->serverKind(id));
         }
         const auto responseCode = response.value(QStringLiteral("code")).toInt(-1);
@@ -264,6 +314,7 @@ void LocationCoordinator::attempt(const QString &id, const QString &value)
     const auto original = QJsonDocument(api->toJson()).toJson(QJsonDocument::Compact);
     const auto fingerprint = QCryptographicHash::hash(original, QCryptographicHash::Sha256);
     const QJsonObject request { { QStringLiteral("action"), QStringLiteral("prepare") }, { QStringLiteral("server"), api->toJson() },
+        { QStringLiteral("force"), m_forceProfiles.contains(location->serverId) },
         { QStringLiteral("country"), location->apiCountry }, { QStringLiteral("installation"), m_appSettings->getInstallationUuid(true) },
         { QStringLiteral("gateway"), m_appSettings->getGatewayEndpoint() }, { QStringLiteral("strict"), m_appSettings->isStrictKillSwitchEnabled() },
         { QStringLiteral("gatewayState"), QString::fromLatin1(m_appSettings->readGatewayProxyUrls(QStringLiteral("agw_state")).toBase64()) } };
@@ -293,6 +344,10 @@ void LocationCoordinator::attempt(const QString &id, const QString &value)
         if (status == QProcess::NormalExit) { saveGatewayState(result); }
         if (exitCode != 0 || status != QProcess::NormalExit || result.value(QStringLiteral("code")).toInt(-1) != 0) {
             const auto current = m_servers->apiV2Config(location.serverId);
+            if (current && result.value(QStringLiteral("code")).toInt(-1) == int(ErrorCode::ApiSubscriptionExpiredError)) {
+                auto expired = *current; expired.apiConfig.subscriptionExpiredByServer = true;
+                m_servers->editServer(location.serverId, expired.toJson(), m_servers->serverKind(location.serverId));
+            }
             const auto message = providerFailureMessage(result.value(QStringLiteral("code")).toInt(-1),
                 result.value(QStringLiteral("captchaRequired")).toBool(), current ? current->apiConfig.activeDeviceCount : 0,
                 current ? current->apiConfig.maxDeviceCount : 0);
@@ -322,6 +377,7 @@ void LocationCoordinator::attempt(const QString &id, const QString &value)
             transportFailed(value, tr("Сервис вернул неподдерживаемую конфигурацию")); return;
         }
         m_servers->editServer(location.serverId, server, m_servers->serverKind(location.serverId));
+        m_forceProfiles.remove(location.serverId);
         QString target = location.id;
         if (!m_catalog->entry(target)) {
             const auto api = m_servers->apiV2Config(location.serverId);

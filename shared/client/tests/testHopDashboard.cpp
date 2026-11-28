@@ -74,6 +74,39 @@ bool locationRowVisible(QQuickWindow *window, int index)
 class TestHopDashboard : public QObject {
     Q_OBJECT
 private slots:
+    void locationChecksCanBeStoppedWithoutStartingAnotherCheck()
+    {
+        SecureQSettings settings("Hop-Cancel-Location-Checks", "memory", nullptr, true, false);
+        QQmlApplicationEngine engine; engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("Debug", &Logger::Instance());
+        engine.rootContext()->setContextProperty("IsMacOsNeBuild", false);
+        engine.rootContext()->setContextProperty("IsPlayBuild", false);
+        const auto vpn = QSharedPointer<VpnConnection>::create(nullptr, nullptr);
+        TestCoreController core(vpn, &settings, &engine);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 1000; height: 720; x: -10000; y: -10000
+    HopDashboard { anchors.fill: parent; serverModel: null; healthAvailable: true; healthBusy: true; locationsAvailable: true }
+}
+)");
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine] { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        auto *dashboard = findVisualItem(window->contentItem(), "hopDashboard"); QVERIFY(dashboard);
+        auto *button = findVisualItem(window->contentItem(), "hopHealthButton"); QVERIFY(button);
+        QSignalSpy start(dashboard, SIGNAL(healthRequested()));
+        QSignalSpy stop(dashboard, SIGNAL(healthCancelRequested()));
+        QTest::qWait(100); QVERIFY(button->isEnabled());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(QPointF(button->width()/2, button->height()/2)).toPoint());
+        QCOMPARE(stop.size(), 1); QCOMPARE(start.size(), 0);
+        dashboard->setProperty("healthBusy", false); QTest::qWait(30);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(QPointF(button->width()/2, button->height()/2)).toPoint());
+        QCOMPARE(stop.size(), 1); QCOMPARE(start.size(), 1);
+    }
+
     void widePolicyKeepsLatencyFieldsTogether()
     {
         SecureQSettings settings("Hop-Responsive-Policy", "memory", nullptr, true, false);
@@ -1321,6 +1354,9 @@ ApplicationWindow {
     }
     void systemAppearanceChangesLive()
     {
+        if (QGuiApplication::platformName() == QLatin1String("offscreen")) {
+            QSKIP("Offscreen has no system color scheme; run this case with the Windows platform plugin.");
+        }
         auto *hints = QGuiApplication::styleHints();
         const auto restoreAppearance = qScopeGuard([hints]() { hints->unsetColorScheme(); });
         hints->setColorScheme(Qt::ColorScheme::Light);

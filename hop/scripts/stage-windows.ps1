@@ -43,7 +43,7 @@ if ($VmTests) {
 # Уведомления зависимостей отдельного AWG-измерителя поставляются вместе с бинарником.
 $hopAwgNotices = Join-Path $hopStage 'licenses\hop-awg-probe'
 New-Item -ItemType Directory -Force -Path $hopAwgNotices | Out-Null
-Copy-Item -LiteralPath (Join-Path $hopRoot 'hop\native\awg-probe\ORIGIN.md') -Destination $hopAwgNotices -Force
+Copy-Item -LiteralPath (Join-Path $hopRoot 'shared\native\awgprobe\ORIGIN.md') -Destination $hopAwgNotices -Force
 foreach ($hopModule in @('github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20260814', 'github.com/google/btree@v1.1.3',
                          'golang.org/x/crypto@v0.42.0', 'golang.org/x/net@v0.44.0', 'golang.org/x/sys@v0.36.0',
                          'golang.org/x/time@v0.9.0', 'golang.zx2c4.com/wintun@v0.0.0-20230126152724-0fa3db229ce2',

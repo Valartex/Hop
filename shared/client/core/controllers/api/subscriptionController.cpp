@@ -1,4 +1,5 @@
 #include "subscriptionController.h"
+#include "core/locations/apiDeviceRegistration.h"
 
 #include <QDebug>
 #include <QDateTime>
@@ -7,6 +8,11 @@
 #include <QJsonObject>
 #include <QPromise>
 #include <QUuid>
+#include <QRegularExpression>
+#include <openssl/evp.h>
+#include <memory>
+#include <QScopeGuard>
+#include <QThread>
 
 #include "core/configurators/openVpnConfigurator.h"
 #include "core/configurators/wireguardConfigurator.h"
@@ -42,7 +48,7 @@ QString getSubscriptionStatusForRenewal(const ApiConfig &apiConfig)
     }
 
     if (!apiConfig.subscription.endDate.isEmpty()) {
-        if (apiUtils::isSubscriptionExpired(apiConfig.subscription.endDate)) {
+        if (apiConfig.isSubscriptionExpired()) {
             return QStringLiteral("expired");
         }
         if (apiUtils::isSubscriptionExpiringSoon(apiConfig.subscription.endDate)) {
@@ -88,8 +94,8 @@ bool fillCaptchaInfoFromResponse(const QByteArray &responseBody, SubscriptionCon
 
 
 SubscriptionController::SubscriptionController(SecureServersRepository* serversRepository,
-                                               SecureAppSettingsRepository* appSettingsRepository)
-    : m_serversRepository(serversRepository), m_appSettingsRepository(appSettingsRepository)
+                                               SecureAppSettingsRepository* appSettingsRepository, RequestExecutor requestExecutor)
+    : m_serversRepository(serversRepository), m_appSettingsRepository(appSettingsRepository), m_requestExecutor(std::move(requestExecutor))
 {
 }
 
@@ -196,6 +202,7 @@ void SubscriptionController::updateApiConfigInJson(QJsonObject &serverConfigJson
 
 ErrorCode SubscriptionController::executeRequest(const QString &endpoint, const QJsonObject &apiPayload, QByteArray &responseBody, bool isTestPurchase)
 {
+    if (m_requestExecutor) { return m_requestExecutor(endpoint, apiPayload, responseBody); }
     GatewayController gatewayController(m_appSettingsRepository->getGatewayEndpoint(isTestPurchase), m_appSettingsRepository->isDevGatewayEnv(isTestPurchase), apiDefs::requestTimeoutMsecs,
                                         m_appSettingsRepository->isStrictKillSwitchEnabled(), m_appSettingsRepository);
     return gatewayController.post(endpoint, apiPayload, responseBody);
@@ -308,7 +315,8 @@ ErrorCode SubscriptionController::importTrialFromGateway(const QString &userCoun
 }
 
 ErrorCode SubscriptionController::updateServiceFromGateway(const QString &serverId, const QString &newCountryCode, bool isConnectEvent,
-                                                           CaptchaInfo *captchaInfoOut, ProtocolData *usedProtocolDataOut)
+                                                           CaptchaInfo *captchaInfoOut, ProtocolData *usedProtocolDataOut,
+                                                           const ProtocolData *existingProtocolData)
 {
     auto apiV2 = m_serversRepository->apiV2Config(serverId);
     if (!apiV2.has_value()) {
@@ -333,7 +341,8 @@ ErrorCode SubscriptionController::updateServiceFromGateway(const QString &server
         }
     }
 
-    ProtocolData protocolData = generateProtocolData(serviceProtocol);
+    if (existingProtocolData && serviceProtocol != apiV2->serviceProtocol()) { return ErrorCode::NotImplementedError; }
+    ProtocolData protocolData = existingProtocolData ? *existingProtocolData : generateProtocolData(serviceProtocol);
 
     QJsonObject apiPayload = GatewayPayloadBuilder(m_appSettingsRepository)
                                      .addField(apiDefs::key::userCountryCode, apiV2->apiConfig.userCountryCode)
@@ -342,7 +351,7 @@ ErrorCode SubscriptionController::updateServiceFromGateway(const QString &server
                                      .addField(apiDefs::key::serviceProtocol, serviceProtocol)
                                      .addField(apiDefs::key::publicKey, publicKeyForProtocol(serviceProtocol, protocolData))
                                      .addField(apiDefs::key::authData, apiV2->authData.toJson())
-                                     .addField(apiDefs::key::isConnectEvent, isConnectEvent ? QJsonValue(true) : QJsonValue())
+                                     .addField(apiDefs::key::isConnectEvent, existingProtocolData ? QJsonValue(false) : isConnectEvent ? QJsonValue(true) : QJsonValue())
                                      .build();
 
     QByteArray responseBody;
@@ -360,6 +369,113 @@ ErrorCode SubscriptionController::updateServiceFromGateway(const QString &server
     }
 
     return applyUpdatedServiceConfig(serverId, serviceProtocol, protocolData, responseBody);
+}
+
+bool SubscriptionController::diagnosticProtocolData(const ApiV2ServerConfig &server, ProtocolData &keys)
+{
+    const auto container = server.containerConfig(server.defaultContainer);
+    const auto *awg = container.getAwgProtocolConfig();
+    if (!awg || !awg->clientConfig) { return false; }
+    const auto &config = *awg->clientConfig;
+    auto privateKey = QRegularExpression(QStringLiteral("^\\s*PrivateKey\\s*=\\s*([^\\s#;]+)"),
+        QRegularExpression::MultilineOption | QRegularExpression::CaseInsensitiveOption).match(config.nativeConfig).captured(1);
+    if (privateKey.isEmpty()) { privateKey = config.clientPrivateKey; }
+    const auto decoded = QByteArray::fromBase64(privateKey.toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
+    if (decoded.size() != 32) { return false; }
+    std::unique_ptr<EVP_PKEY, decltype(&EVP_PKEY_free)> key(EVP_PKEY_new_raw_private_key(EVP_PKEY_X25519, nullptr,
+        reinterpret_cast<const unsigned char *>(decoded.constData()), size_t(decoded.size())), &EVP_PKEY_free);
+    unsigned char publicKey[32]; size_t length = sizeof(publicKey);
+    if (!key || EVP_PKEY_get_raw_public_key(key.get(), publicKey, &length) != 1 || length != sizeof(publicKey)) { return false; }
+    const auto encoded = QByteArray(reinterpret_cast<const char *>(publicKey), int(length)).toBase64();
+    if (!config.clientPublicKey.isEmpty() && config.clientPublicKey.toLatin1() != encoded) { return false; }
+    keys.wireGuardClientPrivKey = privateKey;
+    keys.wireGuardClientPubKey = QString::fromLatin1(encoded);
+    return true;
+}
+
+ErrorCode SubscriptionController::prepareDiagnosticProfile(const QString &serverId, const QString &country, QString &detail, bool *stopService)
+{
+    detail.clear();
+    if (stopService) { *stopService = true; }
+    const auto api = m_serversRepository->apiV2Config(serverId);
+    const auto identity = m_appSettingsRepository->getInstallationUuid(false);
+    if (!api || !api->hasContainers() || country.isEmpty() || QUuid(identity).isNull()) {
+        detail = QObject::tr("Сначала подключите Hop к подписке: для проверки нужна существующая регистрация устройства.");
+        return ErrorCode::NotImplementedError;
+    }
+    bool known = false;
+    for (const auto &item : api->apiConfig.availableCountries) {
+        if (item.toObject().value(apiDefs::key::serverCountryCode).toString() == country) { known = true; break; }
+    }
+    if (!known) { return ErrorCode::InternalError; }
+    ProtocolData keys;
+    if (!diagnosticProtocolData(*api, keys)) { return ErrorCode::NotImplementedError; }
+    const auto retry = [this](auto operation) {
+        auto result = operation();
+        if (result == ErrorCode::ApiConfigDownloadError || result == ErrorCode::ApiConfigTimeoutError) {
+            if (!m_requestExecutor) { QThread::msleep(500); }
+            result = operation();
+        }
+        return result;
+    };
+    QJsonObject account;
+    auto error = retry([&] { return getAccountInfo(serverId, account); });
+    if (error != ErrorCode::NoError) { return error; }
+    const auto before = hop::ApiDeviceRegistration::read(account);
+    if (!before.contains(identity)) {
+        detail = QObject::tr("Регистрация Hop не подтверждена провайдером. Проверка остановлена, чтобы не занимать новый слот.");
+        return ErrorCode::NotImplementedError;
+    }
+    error = retry([&] { return updateServiceFromGateway(serverId, country, false, nullptr, nullptr, &keys); });
+    if (error != ErrorCode::NoError) {
+        if (stopService) { *stopService = error == ErrorCode::ApiConfigLimitError || error == ErrorCode::ApiSubscriptionExpiredError || error == ErrorCode::ApiRateLimitError; }
+        return error;
+    }
+    bool verified = false;
+    const auto rollback = qScopeGuard([&] {
+        if (!verified) { m_serversRepository->editServer(serverId, api->toJson(), serverConfigUtils::configTypeFromJson(api->toJson())); }
+    });
+    error = retry([&] { return getAccountInfo(serverId, account); });
+    if (error != ErrorCode::NoError) { return error; }
+    if (!before.sameSlots(hop::ApiDeviceRegistration::read(account))) {
+        detail = QObject::tr("Состав подключений подписки изменился во время проверки. Дальнейшие проверки остановлены.");
+        return ErrorCode::InternalError;
+    }
+    const auto prepared = m_serversRepository->apiV2Config(serverId);
+    verified = prepared && prepared->apiConfig.serverCountryCode == country;
+    if (verified && stopService) { *stopService = false; }
+    return verified ? ErrorCode::NoError : ErrorCode::InternalError;
+}
+
+ErrorCode SubscriptionController::unlinkCurrentRegistration(const QString &serverId)
+{
+    const auto identity = m_appSettingsRepository->getInstallationUuid(false);
+    if (QUuid(identity).isNull()) { return ErrorCode::InternalError; }
+    QJsonObject account;
+    auto error = getAccountInfo(serverId, account);
+    if (error != ErrorCode::NoError) { return error; }
+    const auto before = hop::ApiDeviceRegistration::read(account);
+    if (!before.valid) { return ErrorCode::InternalError; }
+    if (!before.contains(identity)) { return ErrorCode::NoError; }
+    QSet<QString> countries;
+    for (const auto &entry : account.value(apiDefs::key::issuedConfigs).toArray()) {
+        const auto item = entry.toObject();
+        if (item.value(apiDefs::key::sourceType) == QLatin1String("gateway_account")
+            && QUuid(item.value(apiDefs::key::installationUuid).toString()) == QUuid(identity)) {
+            countries.insert(item.value(apiDefs::key::serverCountryCode).toString());
+        }
+    }
+    for (const auto &country : countries) {
+        error = deactivateExternalDevice(serverId, identity, country);
+        if (error != ErrorCode::NoError && error != ErrorCode::ApiNotFoundError) { return error; }
+    }
+    error = getAccountInfo(serverId, account);
+    const auto after = hop::ApiDeviceRegistration::read(account);
+    // Подтверждаем освобождение своей регистрации, сохраняя чужие устройства и файлы.
+    auto expectedDevices = before.devices; expectedDevices.remove(QUuid(identity).toString(QUuid::WithoutBraces));
+    if (error != ErrorCode::NoError) { return error; }
+    return after.valid && after.devices == expectedDevices && after.files == before.files && after.used < before.used
+        ? ErrorCode::NoError : ErrorCode::InternalError;
 }
 
 void SubscriptionController::markSubscriptionExpiredByServer(const QString &serverId, const ApiV2ServerConfig &apiV2)
@@ -599,17 +715,18 @@ ErrorCode SubscriptionController::prepareVpnKeyExport(const QString &serverId, Q
 ErrorCode SubscriptionController::validateAndUpdateConfig(const QString &serverId, bool hasInstalledContainers,
                                                          CaptchaInfo *captchaInfoOut, ProtocolData *usedProtocolDataOut)
 {
-    if (!m_serversRepository->apiV2Config(serverId).has_value()) {
+    const auto apiV2 = m_serversRepository->apiV2Config(serverId);
+    if (!apiV2.has_value()) {
         return ErrorCode::NoError;
     }
 
     if (!hasInstalledContainers) {
-        return updateServiceFromGateway(serverId, "", true, captchaInfoOut, usedProtocolDataOut);
+        return updateServiceFromGateway(serverId, apiV2->apiConfig.serverCountryCode, true, captchaInfoOut, usedProtocolDataOut);
     }
 
     if (isApiKeyExpired(serverId)) {
         qDebug() << "attempt to update api config by expires_at event";
-        return updateServiceFromGateway(serverId, "", true, captchaInfoOut, usedProtocolDataOut);
+        return updateServiceFromGateway(serverId, apiV2->apiConfig.serverCountryCode, true, captchaInfoOut, usedProtocolDataOut);
     }
 
     return ErrorCode::NoError;

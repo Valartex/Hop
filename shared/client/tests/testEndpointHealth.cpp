@@ -12,6 +12,8 @@
 #include "core/locations/locationCoordinator.h"
 #include "core/subscriptions/httpSubscriptionsController.h"
 #include "ui/controllers/connectionsPageController.h"
+#include "core/controllers/api/subscriptionController.h"
+#include <QTemporaryDir>
 
 namespace {
 QJsonObject config(ImportController &importer, bool ok, int delay = 20)
@@ -47,6 +49,173 @@ QJsonObject awgConfig(ImportController &importer)
 class TestEndpointHealth : public QObject {
     Q_OBJECT
 private slots:
+    void providerDiagnosticsAtFullQuotaKeepKeysAndNeverExportFiles()
+    {
+        SecureQSettings settings("Hop-Provider-Contract", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); SecureAppSettingsRepository appSettings(&settings);
+        const auto identity = appSettings.getInstallationUuid(true);
+        ImportController importer(&servers, nullptr);
+        const auto native = amnezia::NativeServerConfig::fromJson(awgConfig(importer));
+        amnezia::ApiV2ServerConfig api {};
+        api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+        api.defaultContainer = native.defaultContainer; api.containers = native.containers;
+        api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "awg"; api.apiConfig.serverCountryCode = "nl";
+        for (const auto &country : { "nl", "de", "fr" }) { api.apiConfig.availableCountries.append(QJsonObject { { "server_country_code", country } }); }
+        servers.addServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        SubscriptionController::ProtocolData originalKeys; QVERIFY(SubscriptionController::diagnosticProtocolData(api, originalKeys));
+        const auto otherIdentity = QUuid::createUuid().toString(QUuid::WithoutBraces);
+        QJsonArray assets { QJsonObject { { "source_type", "gateway_account" }, { "installation_uuid", identity }, { "server_country_code", "nl" } },
+            QJsonObject { { "source_type", "gateway_account" }, { "installation_uuid", otherIdentity }, { "server_country_code", "nl" } } };
+        for (int index = 0; index < 5; ++index) { assets.append(QJsonObject { { "source_type", "native" }, { "server_country_code", QString::number(index) } }); }
+        int used = 7;
+        bool changeCounter = false;
+        int accountReads = 0;
+        int failedConfigs = 0;
+        QList<QPair<QString, QJsonObject>> requests;
+        SubscriptionController subscription(&servers, &appSettings, [&](const QString &endpoint, const QJsonObject &payload, QByteArray &response) {
+            requests.append({ endpoint, payload });
+            if (endpoint.endsWith("v1/account_info")) {
+                const int reportedCount = used + (changeCounter && accountReads++ > 0 ? 1 : 0);
+                response = QJsonDocument(QJsonObject { { "active_device_count", reportedCount }, { "issued_configs", assets } }).toJson();
+            } else if (endpoint.endsWith("v1/config")) {
+                if (failedConfigs > 0) { --failedConfigs; return amnezia::ErrorCode::ApiConfigDownloadError; }
+                auto updated = *servers.apiV2Config("api"); updated.apiConfig.serverCountryCode = payload.value("server_country_code").toString();
+                updated.apiConfig.publicKey.expiresAt = QDateTime::currentDateTimeUtc().addSecs(300).toString(Qt::ISODate);
+                auto own = assets[0].toObject(); own.insert("server_country_code", updated.apiConfig.serverCountryCode); assets[0] = own;
+                const auto encoded = "vpn://" + QJsonDocument(updated.toJson()).toJson(QJsonDocument::Compact).toBase64(QByteArray::Base64UrlEncoding);
+                response = QJsonDocument(QJsonObject { { "config", QString::fromLatin1(encoded) } }).toJson();
+            } else if (endpoint.endsWith("v1/revoke_config")) {
+                QJsonArray retained;
+                for (const auto &entry : assets) {
+                    if (entry.toObject().value("installation_uuid") != payload.value("installation_uuid")) { retained.append(entry); }
+                }
+                assets = retained; used = 6; response = "{}";
+            } else { return amnezia::ErrorCode::InternalError; }
+            return amnezia::ErrorCode::NoError;
+        });
+        for (const auto &country : { "de", "fr" }) {
+            QString detail; bool stop = true;
+            QCOMPARE(subscription.prepareDiagnosticProfile("api", country, detail, &stop), amnezia::ErrorCode::NoError); QVERIFY(!stop);
+            QCOMPARE(used, 7); QCOMPARE(assets.size(), 7);
+        }
+        int configs = 0;
+        for (const auto &request : requests) {
+            QCOMPARE(request.second.value("installation_uuid").toString(), identity);
+            QVERIFY(!request.first.contains("native_config"));
+            if (request.first.endsWith("v1/config")) {
+                ++configs;
+                QCOMPARE(request.second.value("public_key").toString(), originalKeys.wireGuardClientPubKey);
+                QVERIFY(request.second.contains("is_connect_event")); QVERIFY(!request.second.value("is_connect_event").toBool(true));
+            }
+        }
+        QCOMPARE(configs, 2);
+        SubscriptionController::ProtocolData afterKeys; QVERIFY(SubscriptionController::diagnosticProtocolData(*servers.apiV2Config("api"), afterKeys));
+        QCOMPARE(afterKeys.wireGuardClientPrivKey, originalKeys.wireGuardClientPrivKey);
+        failedConfigs = 1; requests.clear(); QString retryDetail;
+        QCOMPARE(subscription.prepareDiagnosticProfile("api", "fr", retryDetail), amnezia::ErrorCode::NoError);
+        QCOMPARE(requests.size(), 4); QCOMPARE(requests[1].second, requests[2].second); QCOMPARE(used, 7);
+        const auto beforeRejected = servers.apiV2Config("api")->toJson();
+        changeCounter = true; accountReads = 0; bool stopService = false; QString rejection;
+        QVERIFY(subscription.prepareDiagnosticProfile("api", "de", rejection, &stopService) != amnezia::ErrorCode::NoError);
+        QVERIFY(stopService); QVERIFY(!rejection.isEmpty()); QCOMPARE(servers.apiV2Config("api")->toJson(), beforeRejected);
+        changeCounter = false;
+        // Истёкший профиль обновляется в выбранной стране, а не через автовыбор API.
+        auto expired = *servers.apiV2Config("api"); expired.apiConfig.publicKey.expiresAt = "2020-01-01T00:00:00Z";
+        servers.editServer("api", expired.toJson(), servers.serverKind("api"));
+        requests.clear(); QCOMPARE(subscription.validateAndUpdateConfig("api", true), amnezia::ErrorCode::NoError);
+        QCOMPARE(requests.first().second.value("server_country_code").toString(), QString("fr"));
+        // Неизвестный UUID не получает профиль даже при наличии действующего ключа подписки.
+        settings.setValue("Conf/installationUuid", QUuid::createUuid().toString(QUuid::WithoutBraces)); requests.clear();
+        QString detail; QVERIFY(subscription.prepareDiagnosticProfile("api", "de", detail) != amnezia::ErrorCode::NoError);
+        QCOMPARE(requests.size(), 1); QVERIFY(requests.first().first.endsWith("v1/account_info"));
+        settings.setValue("Conf/installationUuid", identity);
+        auto secondCountry = assets[0].toObject(); secondCountry.insert("server_country_code", "de"); assets.append(secondCountry);
+        requests.clear(); QCOMPARE(subscription.unlinkCurrentRegistration("api"), amnezia::ErrorCode::NoError);
+        QCOMPARE(used, 6);
+        for (const auto &request : requests) {
+            if (request.first.endsWith("v1/revoke_config")) { QCOMPARE(request.second.value("installation_uuid").toString(), identity); }
+        }
+        QCOMPARE(assets.size(), 6);
+    }
+
+    void allPremiumCountriesReuseOneIdentityAndKeepWorkingProfile()
+    {
+        QTemporaryDir directory; QVERIFY(directory.isValid());
+        const auto auditPath = directory.filePath("requests.jsonl");
+        qputenv("HOP_FAKE_PROVIDER_AUDIT", auditPath.toUtf8());
+        const auto cleanup = qScopeGuard([] { qunsetenv("HOP_FAKE_PROVIDER_AUDIT"); });
+        SecureQSettings settings("Hop-All-Premium-Probes", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); SecureAppSettingsRepository appSettings(&settings);
+        const auto identity = appSettings.getInstallationUuid(true);
+        ImportController importer(&servers, nullptr);
+        const auto native = amnezia::NativeServerConfig::fromJson(awgConfig(importer));
+        amnezia::ApiV2ServerConfig api {};
+        api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+        api.defaultContainer = native.defaultContainer; api.containers = native.containers; api.hostName = native.hostName;
+        api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "awg"; api.apiConfig.serverCountryCode = "nl";
+        api.apiConfig.activeDeviceCount = 7; api.apiConfig.maxDeviceCount = 7;
+        for (const auto &country : { "nl", "de", "fr" }) {
+            api.apiConfig.availableCountries.append(QJsonObject { { "server_country_code", country } });
+        }
+        servers.addServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        const auto original = servers.apiV2Config("api")->toJson();
+        QSignalSpy edits(&servers, &SecureServersRepository::serverEdited);
+        hop::EndpointHealthController health(&servers, nullptr, helper(), helper());
+        health.configureProvider(&appSettings, QCoreApplication::applicationDirPath() + "/hop_fake_provider.exe");
+        QVERIFY(health.canCheckLocation("api|de"));
+        health.checkAll();
+        QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 10000);
+        for (const auto &country : { "nl", "de", "fr" }) {
+            const auto id = QString("api|") + country;
+            QCOMPARE(health.statuses().value(id).toMap().value("state").toString(), QString("reachable"));
+            QCOMPARE(health.history(id).value("count").toInt(), 1);
+        }
+        QCOMPARE(edits.size(), 0); QCOMPARE(servers.apiV2Config("api")->toJson(), original);
+        QCOMPARE(appSettings.getInstallationUuid(false), identity);
+        QFile audit(auditPath); QVERIFY(audit.open(QIODevice::ReadOnly));
+        const auto requests = audit.readAll().trimmed().split('\n'); QCOMPARE(requests.size(), 2);
+        for (const auto &line : requests) {
+            const auto request = QJsonDocument::fromJson(line).object();
+            QCOMPARE(request.value("action").toString(), QString("probe"));
+            QCOMPARE(request.value("installation").toString(), identity);
+            QVERIFY(request.value("country") != "nl");
+        }
+        // Другой сервер можно измерять при активной NL; второй туннель NL с тем же ключом запрещён.
+        health.setTunnelActive(true, "api|nl");
+        QVERIFY(!health.canCheckLocation("api|nl")); QVERIFY(health.canCheckLocation("api|de"));
+        QVERIFY(health.checkLocation("api|de")); QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 4000);
+        QCOMPARE(health.history("api|de").value("count").toInt(), 2);
+        QCOMPARE(servers.apiV2Config("api")->toJson(), original);
+    }
+
+    void apiPreparationFailureAndCancellationDoNotBecomeLatencySamples()
+    {
+        for (const auto &description : { "probe-unverified", "probe-rekey", "probe-error", "probe-slow" }) {
+            SecureQSettings settings("Hop-Probe-Rejection", "memory", nullptr, true, false);
+            SecureServersRepository servers(&settings); SecureAppSettingsRepository appSettings(&settings);
+            ImportController importer(&servers, nullptr);
+            const auto native = amnezia::NativeServerConfig::fromJson(awgConfig(importer));
+            amnezia::ApiV2ServerConfig api {};
+            api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway; api.description = description;
+            api.defaultContainer = native.defaultContainer; api.containers = native.containers;
+            api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "awg"; api.apiConfig.serverCountryCode = "nl";
+            api.apiConfig.availableCountries = QJsonArray { QJsonObject { { "server_country_code", "de" } } };
+            servers.addServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+            const auto original = servers.apiV2Config("api")->toJson();
+            hop::EndpointHealthController health(&servers, nullptr, helper(), helper());
+            health.configureProvider(&appSettings, QCoreApplication::applicationDirPath() + "/hop_fake_provider.exe");
+            QVERIFY(!health.canCheckLocation("api|de")); QVERIFY(!health.checkLocation("api|de"));
+            QVERIFY(appSettings.getInstallationUuid(false).isEmpty());
+            appSettings.getInstallationUuid(true);
+            QVERIFY(health.checkLocation("api|de"));
+            if (QString(description) == "probe-slow") { health.cancel(); }
+            QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 4000);
+            QCOMPARE(health.history("api|de").value("count").toInt(), 0);
+            QCOMPARE(servers.apiV2Config("api")->toJson(), original);
+            if (QString(description) != "probe-slow") { QCOMPARE(health.statuses().value("api|de").toMap().value("state").toString(), QString("error")); }
+        }
+    }
+
     void cachedApiLocationIsMeasuredWithoutChangingSubscription()
     {
         SecureQSettings settings("Hop-Cached-Api-Health", "memory", nullptr, true, false);

@@ -313,6 +313,30 @@
             <message><source>Добавьте ссылку подписки, ключ доступа или файл конфигурации.</source><translation>Добавьте ссылку подписки, ключ доступа или файл конфигурации.</translation></message>
             <message><source>Развернуть %1</source><translation>Развернуть %1</translation></message>
             <message><source>Свернуть %1</source><translation>Свернуть %1</translation></message>
+        <message>
+            <source>Обновить профиль подключения</source>
+            <translation>Обновить профиль подключения</translation>
+        </message>
+        <message>
+            <source>Ошибка проверки</source>
+            <translation>Ошибка проверки</translation>
+        </message>
+        <message>
+            <source>Провайдер отказал из-за общего лимита устройств и файлов. Задержка сервера не измерялась.</source>
+            <translation>Провайдер отказал из-за общего лимита устройств и файлов. Задержка сервера не измерялась.</translation>
+        </message>
+        <message>
+            <source>Отдельный замер использовал бы ключ работающего туннеля. Текущая локация проверяется через само подключение.</source>
+            <translation>Отдельный замер использовал бы ключ работающего туннеля. Текущая локация проверяется через само подключение.</translation>
+        </message>
+        <message>
+            <source>Остановить</source>
+            <translation>Остановить</translation>
+        </message>
+        <message>
+            <source>Остановить проверку времени ответа локаций</source>
+            <translation>Остановить проверку времени ответа локаций</translation>
+        </message>
     </context>
     <context>
         <name>HopDialog</name>
@@ -596,6 +620,10 @@
             <location line="+7" />
             <source>Закрыть</source>
             <translation>Закрыть</translation>
+        </message>
+        <message>
+            <source>Ответ DNS через выбранную локацию</source>
+            <translation>Ответ DNS через выбранную локацию</translation>
         </message>
     </context>
     <context>
@@ -981,6 +1009,18 @@
             <source>Закрыть</source>
             <translation>Закрыть</translation>
         </message>
+        <message>
+            <source>Занято слотов</source>
+            <translation>Занято слотов</translation>
+        </message>
+        <message>
+            <source>Один слот используется регистрацией Hop, а не каждой локацией. Выгруженные файлы конфигурации учитываются отдельно.</source>
+            <translation>Один слот используется регистрацией Hop, а не каждой локацией. Выгруженные файлы конфигурации учитываются отдельно.</translation>
+        </message>
+        <message>
+            <source>Все слоты заняты. Зарегистрированные устройства могут продолжать подключаться и менять локации. Для нового устройства или файла освободите слот у провайдера.</source>
+            <translation>Все слоты заняты. Зарегистрированные устройства могут продолжать подключаться и менять локации. Для нового устройства или файла освободите слот у провайдера.</translation>
+        </message>
     </context>
 
     <context>
@@ -1053,6 +1093,10 @@
         </message>
             <message><source>Файл конфигурации</source><translation>Файл конфигурации</translation></message>
         <message><source>Путь к файлу</source><translation>Путь к файлу</translation></message>
+        <message>
+            <source>Отвязать это приложение от «%1» у провайдера и удалить подписку из Hop? Другие устройства и выгруженные файлы не затрагиваются.</source>
+            <translation>Отвязать это приложение от «%1» у провайдера и удалить подписку из Hop? Другие устройства и выгруженные файлы не затрагиваются.</translation>
+        </message>
     </context>
     <context>
         <name>PageHopLocations</name>
@@ -1477,6 +1521,22 @@
             <source>Не удалось сохранить изменения. Подписка не удалена.</source>
             <translation>Не удалось сохранить изменения. Подписка не удалена.</translation>
         </message>
+        <message>
+            <source>Для проверки нужна действующая регистрация Hop в подписке. Дополнительные устройства и файлы конфигурации не создаются.</source>
+            <translation>Для проверки нужна действующая регистрация Hop в подписке. Дополнительные устройства и файлы конфигурации не создаются.</translation>
+        </message>
+        <message>
+            <source>Отключите VPN и дождитесь завершения проверок перед обновлением профиля.</source>
+            <translation>Отключите VPN и дождитесь завершения проверок перед обновлением профиля.</translation>
+        </message>
+        <message>
+            <source>Не удалось запустить обновление профиля подключения.</source>
+            <translation>Не удалось запустить обновление профиля подключения.</translation>
+        </message>
+        <message>
+            <source>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</source>
+            <translation>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</translation>
+        </message>
     </context>
     <context>
         <name>hop::HttpSubscriptionsController</name>
@@ -1650,6 +1710,34 @@
             <location line="+14" />
             <source>Подключение не запущено, код %1</source>
             <translation>Подключение не запущено, код %1</translation>
+        </message>
+        <message>
+            <source>Дождитесь завершения операции с подпиской.</source>
+            <translation>Дождитесь завершения операции с подпиской.</translation>
+        </message>
+        <message>
+            <source>Отвязка устройства…</source>
+            <translation>Отвязка устройства…</translation>
+        </message>
+        <message>
+            <source>Обновление профиля подключения…</source>
+            <translation>Обновление профиля подключения…</translation>
+        </message>
+        <message>
+            <source>Не удалось запустить операцию с подпиской.</source>
+            <translation>Не удалось запустить операцию с подпиской.</translation>
+        </message>
+        <message>
+            <source>Устройство отвязано, подписка удалена из Hop.</source>
+            <translation>Устройство отвязано, подписка удалена из Hop.</translation>
+        </message>
+        <message>
+            <source>Профиль подключения обновлён.</source>
+            <translation>Профиль подключения обновлён.</translation>
+        </message>
+        <message>
+            <source>Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.</source>
+            <translation>Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.</translation>
         </message>
     </context>
     <context>
@@ -2063,6 +2151,29 @@ Remove the server from the app to continue.</source>
         <message>
             <source>Текущие настройки Hop будут заменены данными резервной копии.</source>
             <translation>Текущие настройки Hop будут заменены данными резервной копии.</translation>
+        </message>
+    </context>
+    <context>
+        <name>QObject</name>
+        <message>
+            <source>Сначала подключите Hop к подписке: для проверки нужна существующая регистрация устройства.</source>
+            <translation>Сначала подключите Hop к подписке: для проверки нужна существующая регистрация устройства.</translation>
+        </message>
+        <message>
+            <source>Регистрация Hop не подтверждена провайдером. Проверка остановлена, чтобы не занимать новый слот.</source>
+            <translation>Регистрация Hop не подтверждена провайдером. Проверка остановлена, чтобы не занимать новый слот.</translation>
+        </message>
+        <message>
+            <source>Состав подключений подписки изменился во время проверки. Дальнейшие проверки остановлены.</source>
+            <translation>Состав подключений подписки изменился во время проверки. Дальнейшие проверки остановлены.</translation>
+        </message>
+        <message>
+            <source>Исчерпан общий лимит устройств и файлов конфигурации подписки (1108).</source>
+            <translation>Исчерпан общий лимит устройств и файлов конфигурации подписки (1108).</translation>
+        </message>
+        <message>
+            <source> Отвяжите неиспользуемое устройство или отзовите ненужный файл в личном кабинете провайдера. Hop не освобождает чужие подключения автоматически.</source>
+            <translation> Отвяжите неиспользуемое устройство или отзовите ненужный файл в личном кабинете провайдера. Hop не освобождает чужие подключения автоматически.</translation>
         </message>
     </context>
 </TS>

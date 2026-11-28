@@ -313,6 +313,30 @@
             <message><source>Добавьте ссылку подписки, ключ доступа или файл конфигурации.</source><translation>添加订阅链接、访问密钥或配置文件。</translation></message>
             <message><source>Развернуть %1</source><translation>展开 %1</translation></message>
             <message><source>Свернуть %1</source><translation>折叠 %1</translation></message>
+        <message>
+            <source>Обновить профиль подключения</source>
+            <translation>重新加载连接配置</translation>
+        </message>
+        <message>
+            <source>Ошибка проверки</source>
+            <translation>检测失败</translation>
+        </message>
+        <message>
+            <source>Провайдер отказал из-за общего лимита устройств и файлов. Задержка сервера не измерялась.</source>
+            <translation>已达到设备和配置文件的共享上限。未测量服务器响应时间。</translation>
+        </message>
+        <message>
+            <source>Отдельный замер использовал бы ключ работающего туннеля. Текущая локация проверяется через само подключение.</source>
+            <translation>单独检测会重复使用当前隧道密钥。当前节点通过现有连接进行检测。</translation>
+        </message>
+        <message>
+            <source>Остановить</source>
+            <translation>停止</translation>
+        </message>
+        <message>
+            <source>Остановить проверку времени ответа локаций</source>
+            <translation>停止检测节点响应时间</translation>
+        </message>
     </context>
     <context>
         <name>HopDialog</name>
@@ -596,6 +620,10 @@
             <location line="+7" />
             <source>Закрыть</source>
             <translation>关闭</translation>
+        </message>
+        <message>
+            <source>Ответ DNS через выбранную локацию</source>
+            <translation>通过所选节点的 DNS 响应</translation>
         </message>
     </context>
     <context>
@@ -981,6 +1009,18 @@
             <source>Закрыть</source>
             <translation>关闭</translation>
         </message>
+        <message>
+            <source>Занято слотов</source>
+            <translation>已用名额</translation>
+        </message>
+        <message>
+            <source>Один слот используется регистрацией Hop, а не каждой локацией. Выгруженные файлы конфигурации учитываются отдельно.</source>
+            <translation>Hop 注册占用一个名额，而不是每个节点各占一个。已导出的配置文件单独计数。</translation>
+        </message>
+        <message>
+            <source>Все слоты заняты. Зарегистрированные устройства могут продолжать подключаться и менять локации. Для нового устройства или файла освободите слот у провайдера.</source>
+            <translation>所有名额均已使用。已注册设备仍可连接和切换节点。如需添加新设备或文件，请在服务商处释放名额。</translation>
+        </message>
     </context>
 
     <context>
@@ -1053,6 +1093,10 @@
         </message>
             <message><source>Файл конфигурации</source><translation>配置文件</translation></message>
         <message><source>Путь к файлу</source><translation>文件路径</translation></message>
+        <message>
+            <source>Отвязать это приложение от «%1» у провайдера и удалить подписку из Hop? Другие устройства и выгруженные файлы не затрагиваются.</source>
+            <translation>是否在服务商处解除此应用与“%1”的绑定，并从 Hop 中删除订阅？其他设备和已导出的文件不受影响。</translation>
+        </message>
     </context>
     <context>
         <name>PageHopLocations</name>
@@ -1477,6 +1521,22 @@
             <source>Не удалось сохранить изменения. Подписка не удалена.</source>
             <translation>无法保存更改。订阅未删除。</translation>
         </message>
+        <message>
+            <source>Для проверки нужна действующая регистрация Hop в подписке. Дополнительные устройства и файлы конфигурации не создаются.</source>
+            <translation>检测需要订阅中已有的 Hop 注册。不会创建设备或配置文件的额外名额。</translation>
+        </message>
+        <message>
+            <source>Отключите VPN и дождитесь завершения проверок перед обновлением профиля.</source>
+            <translation>重新加载配置前，请断开 VPN 并等待检测完成。</translation>
+        </message>
+        <message>
+            <source>Не удалось запустить обновление профиля подключения.</source>
+            <translation>无法开始重新加载连接配置。</translation>
+        </message>
+        <message>
+            <source>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</source>
+            <translation>使用当前隧道密钥和服务器进行单独检测可能中断连接。当前节点通过现有连接进行检测。</translation>
+        </message>
     </context>
     <context>
         <name>hop::HttpSubscriptionsController</name>
@@ -1650,6 +1710,34 @@
             <location line="+14" />
             <source>Подключение не запущено, код %1</source>
             <translation>未启动连接，代码 %1</translation>
+        </message>
+        <message>
+            <source>Дождитесь завершения операции с подпиской.</source>
+            <translation>请等待订阅操作完成。</translation>
+        </message>
+        <message>
+            <source>Отвязка устройства…</source>
+            <translation>正在解除设备绑定…</translation>
+        </message>
+        <message>
+            <source>Обновление профиля подключения…</source>
+            <translation>正在重新加载连接配置…</translation>
+        </message>
+        <message>
+            <source>Не удалось запустить операцию с подпиской.</source>
+            <translation>无法开始订阅操作。</translation>
+        </message>
+        <message>
+            <source>Устройство отвязано, подписка удалена из Hop.</source>
+            <translation>已解除设备绑定，并从 Hop 中删除订阅。</translation>
+        </message>
+        <message>
+            <source>Профиль подключения обновлён.</source>
+            <translation>已重新加载连接配置。</translation>
+        </message>
+        <message>
+            <source>Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.</source>
+            <translation>无法确认设备解绑和删除。订阅仍保留在 Hop 中，请重试。</translation>
         </message>
     </context>
     <context>
@@ -2063,6 +2151,29 @@ Remove the server from the app to continue.</source>
         <message>
             <source>Текущие настройки Hop будут заменены данными резервной копии.</source>
             <translation>当前 Hop 设置将被备份数据替换。</translation>
+        </message>
+    </context>
+    <context>
+        <name>QObject</name>
+        <message>
+            <source>Сначала подключите Hop к подписке: для проверки нужна существующая регистрация устройства.</source>
+            <translation>请先使用此订阅连接 Hop：检测需要已有的设备注册。</translation>
+        </message>
+        <message>
+            <source>Регистрация Hop не подтверждена провайдером. Проверка остановлена, чтобы не занимать новый слот.</source>
+            <translation>服务商未确认 Hop 的注册。已停止检测，以免占用额外名额。</translation>
+        </message>
+        <message>
+            <source>Состав подключений подписки изменился во время проверки. Дальнейшие проверки остановлены.</source>
+            <translation>检测期间订阅的连接列表发生变化。已停止后续检测。</translation>
+        </message>
+        <message>
+            <source>Исчерпан общий лимит устройств и файлов конфигурации подписки (1108).</source>
+            <translation>已达到订阅中设备和配置文件的共享上限（1108）。</translation>
+        </message>
+        <message>
+            <source> Отвяжите неиспользуемое устройство или отзовите ненужный файл в личном кабинете провайдера. Hop не освобождает чужие подключения автоматически.</source>
+            <translation> 请在服务商的个人中心解绑闲置设备或撤销不需要的文件。Hop 不会自动撤销其他连接。</translation>
         </message>
     </context>
 </TS>
