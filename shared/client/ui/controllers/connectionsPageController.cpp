@@ -99,7 +99,6 @@ QVariantMap ConnectionsPageController::serviceActions() const
     for (auto it = services.cbegin(); it != services.cend(); ++it) {
         const auto kind = m_catalog->serviceInfo(it.key()).value("kind").toString();
         result[it.key()] = QVariantMap{{"canRefresh", !m_subscriptions->isBusy() && !m_session->refreshing() && (kind == "http" || kind == "api")},
-                                      {"isApi", kind == "api"}, {"canReload", kind == "api" && !editingLocked()},
                                       {"canRemove", !editingLocked()}};
     }
     return result;
@@ -166,13 +165,13 @@ void ConnectionsPageController::cancelChecks()
     m_health->cancel();
     if (!token.isEmpty()) { m_session->candidatesMeasured(token, healthStatuses()); }
 }
-void ConnectionsPageController::refreshAll() { m_subscriptions->refreshAll(); m_session->refreshCatalogs(); }
+void ConnectionsPageController::refreshAll() { m_subscriptions->refreshAll(); m_session->refreshSubscriptions(); }
 bool ConnectionsPageController::refreshService(const QString &id)
 {
     if (!serviceActions().value(id).toMap().value("canRefresh").toBool()) { return fail(tr("Обновление подписки сейчас недоступно.")); }
     const auto info = m_catalog->serviceInfo(id);
     if (info.value("kind") == "http") { m_subscriptions->refreshSource(info.value("id").toString()); }
-    else { m_session->refreshCatalog(info.value("serverId").toString()); }
+    else { m_session->refreshSubscription(info.value("serverId").toString()); }
     return true;
 }
 bool ConnectionsPageController::removeService(const QString &id)
@@ -184,15 +183,6 @@ bool ConnectionsPageController::removeService(const QString &id)
         : info.value("kind") == "api" ? m_session->unlinkService(info.value("serverId").toString())
         : m_servers->removeServersChecked({info.value("serverId").toString()});
     if (!removed) { return fail(tr("Не удалось сохранить изменения. Подписка не удалена.")); }
-    m_error.clear(); emit errorChanged(); return true;
-}
-bool ConnectionsPageController::reloadServiceProfile(const QString &id)
-{
-    if (editingLocked()) { return fail(tr("Отключите VPN и дождитесь завершения проверок перед обновлением профиля.")); }
-    const auto info = m_catalog->serviceInfo(id);
-    if (info.value("kind") != "api" || !m_session->reloadProfile(info.value("serverId").toString())) {
-        return fail(tr("Не удалось запустить обновление профиля подключения."));
-    }
     m_error.clear(); emit errorChanged(); return true;
 }
 }

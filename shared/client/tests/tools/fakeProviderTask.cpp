@@ -23,10 +23,11 @@ int main(int argc, char **argv)
     }
     const auto action = request.value("action").toString();
     if (description == "probe-slow") { QThread::msleep(800); }
-    if (action == "probe" || action == "reload" || action == "unlink" || action == "prepare") {
+    if (action == "probe" || action == "unlink" || action == "prepare") {
         if (description == "probe-error") { QTextStream(stdout) << "{\"code\":1108}" << Qt::endl; return 3; }
         auto server = request.value("server").toObject();
         auto api = server.value("api_config").toObject();
+        api.remove("hop_profile_refresh_required");
         api.insert("server_country_code", request.value("country"));
         api.insert("public_key", QJsonObject { { "expires_at", QDateTime::currentDateTimeUtc().addSecs(600).toString(Qt::ISODate) } });
         server.insert("api_config", api);

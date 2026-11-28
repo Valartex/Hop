@@ -105,7 +105,7 @@ private slots:
             if (request.first.endsWith("v1/config")) {
                 ++configs;
                 QCOMPARE(request.second.value("public_key").toString(), originalKeys.wireGuardClientPubKey);
-                QVERIFY(request.second.contains("is_connect_event")); QVERIFY(!request.second.value("is_connect_event").toBool(true));
+                QVERIFY(!request.second.contains("is_connect_event"));
             }
         }
         QCOMPARE(configs, 2);
@@ -124,6 +124,11 @@ private slots:
         servers.editServer("api", expired.toJson(), servers.serverKind("api"));
         requests.clear(); QCOMPARE(subscription.validateAndUpdateConfig("api", true), amnezia::ErrorCode::NoError);
         QCOMPARE(requests.first().second.value("server_country_code").toString(), QString("fr"));
+        auto refreshed = *servers.apiV2Config("api"); refreshed.apiConfig.profileRefreshRequired = true;
+        servers.editServer("api", refreshed.toJson(), servers.serverKind("api"));
+        requests.clear(); QCOMPARE(subscription.validateAndUpdateConfig("api", true), amnezia::ErrorCode::NoError);
+        QVERIFY(!requests.isEmpty()); QCOMPARE(requests.first().second.value("server_country_code").toString(), QString("fr"));
+        QVERIFY(!servers.apiV2Config("api")->apiConfig.profileRefreshRequired);
         // Неизвестный UUID не получает профиль даже при наличии действующего ключа подписки.
         settings.setValue("Conf/installationUuid", QUuid::createUuid().toString(QUuid::WithoutBraces)); requests.clear();
         QString detail; QVERIFY(subscription.prepareDiagnosticProfile("api", "de", detail) != amnezia::ErrorCode::NoError);
@@ -214,6 +219,38 @@ private slots:
             QCOMPARE(servers.apiV2Config("api")->toJson(), original);
             if (QString(description) != "probe-slow") { QCOMPARE(health.statuses().value("api|de").toMap().value("state").toString(), QString("error")); }
         }
+    }
+
+    void providerPreparationOverlapsRunningProbe()
+    {
+        SecureQSettings settings("Hop-Probe-Pipeline", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); SecureAppSettingsRepository appSettings(&settings);
+        appSettings.getInstallationUuid(true);
+        ImportController importer(&servers, nullptr);
+        const auto native = amnezia::NativeServerConfig::fromJson(awgConfig(importer));
+        amnezia::ApiV2ServerConfig api {};
+        api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+        api.defaultContainer = native.defaultContainer; api.containers = native.containers;
+        api.description = "probe-slow";
+        api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "awg"; api.apiConfig.serverCountryCode = "nl";
+        for (const auto &country : { "nl", "de" }) { api.apiConfig.availableCountries.append(QJsonObject { { "server_country_code", country } }); }
+        servers.addServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        hop::EndpointHealthController health(&servers, nullptr, helper(), helper());
+        health.configureProvider(&appSettings, QCoreApplication::applicationDirPath() + "/hop_fake_provider.exe");
+        health.checkAll();
+        const auto overlaps = [&]() {
+            bool provider = false, probe = false;
+            for (auto *process : health.findChildren<QProcess *>()) {
+                if (process->state() == QProcess::NotRunning) { continue; }
+                provider |= process->program().contains("fake_provider");
+                probe |= process->program() == helper();
+            }
+            return provider && probe;
+        };
+        QTRY_VERIFY_WITH_TIMEOUT(overlaps(), 1200);
+        QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 6000);
+        QCOMPARE(health.statuses().value("api|nl").toMap().value("state").toString(), QString("reachable"));
+        QCOMPARE(health.statuses().value("api|de").toMap().value("state").toString(), QString("reachable"));
     }
 
     void cachedApiLocationIsMeasuredWithoutChangingSubscription()
@@ -497,6 +534,74 @@ private slots:
         health.checkAll();
         QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 7000);
         for (const auto &id : { "a", "b", "c" }) { QCOMPARE(health.statuses().value(id).toMap().value("state").toString(), QStringLiteral("reachable")); }
+    }
+
+    void differentAwgPeersRunInParallelWithBoundedConcurrency()
+    {
+        SecureQSettings settings("Hop-Awg-Parallel", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); ImportController importer(&servers, nullptr);
+        QVector<QPair<QString, QJsonObject>> profiles;
+        const auto originalKey = QString::fromLatin1(QByteArray(32, 1).toBase64());
+        for (int index = 0; index < 5; ++index) {
+            auto native = amnezia::NativeServerConfig::fromJson(awgConfig(importer));
+            auto container = native.containerConfig(native.defaultContainer);
+            container.getAwgProtocolConfig()->clientConfig->nativeConfig.replace("PublicKey = " + originalKey,
+                "PublicKey = " + QString::fromLatin1(QByteArray(32, char(index + 2)).toBase64()));
+            native.updateContainerConfig(native.defaultContainer, container);
+            profiles.append({ QString::number(index), native.toJson() });
+        }
+        QVERIFY(servers.applyNativeSubscriptionSnapshot("awg-test", profiles));
+        hop::EndpointHealthController health(&servers, nullptr, helper(), helper());
+        const auto running = [&]() {
+            int count = 0;
+            for (auto *process : health.findChildren<QProcess *>()) { count += process->state() != QProcess::NotRunning; }
+            return count;
+        };
+        int maximum = 0;
+        connect(&health, &hop::EndpointHealthController::changed, &health, [&] { maximum = qMax(maximum, running()); });
+        health.checkAll();
+        QTRY_COMPARE_WITH_TIMEOUT(running(), 4, 1200);
+        QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 7000);
+        QCOMPARE(maximum, 4);
+        for (int index = 0; index < 5; ++index) {
+            QCOMPARE(health.statuses().value(QString::number(index)).toMap().value("state").toString(), QString("reachable"));
+        }
+    }
+
+    void localAwgNetworkFailureDoesNotBecomeServerDowntime()
+    {
+        SecureQSettings settings("Hop-Awg-Network-Error", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); ImportController importer(&servers, nullptr);
+        auto native = amnezia::NativeServerConfig::fromJson(awgConfig(importer));
+        auto container = native.containerConfig(native.defaultContainer);
+        container.getAwgProtocolConfig()->clientConfig->nativeConfig += "\n# HopProbeNetworkError\n";
+        native.updateContainerConfig(native.defaultContainer, container);
+        QVERIFY(servers.applyNativeSubscriptionSnapshot("awg-test", {{"location", native.toJson()}}));
+        hop::EndpointHealthController health(&servers, nullptr, helper(), helper());
+        QVERIFY(health.checkLocation("location")); QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 2000);
+        const auto result = health.statuses().value("location").toMap();
+        QCOMPARE(result.value("state").toString(), QString("error"));
+        QVERIFY(!result.value("detail").toString().isEmpty());
+        QCOMPARE(health.history("location").value("count").toInt(), 0);
+    }
+
+    void batchDeadlineDoesNotDeclareUncheckedLocationsUnavailable()
+    {
+        SecureQSettings settings("Hop-Health-Deadline", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); ImportController importer(&servers, nullptr);
+        QVERIFY(servers.applyNativeSubscriptionSnapshot("test", {{"a", config(importer, true, 1500)}, {"b", config(importer, true, 1500)}, {"c", config(importer, true, 1500)}}));
+        hop::EndpointHealthController health(&servers, nullptr, helper());
+        health.checkAll();
+        auto *deadline = health.findChild<QTimer *>("hopHealthBatchDeadline"); QVERIFY(deadline);
+        QVERIFY(deadline->isActive()); QCOMPARE(deadline->interval(), 240000);
+        deadline->setInterval(50);
+        QTRY_VERIFY_WITH_TIMEOUT(!health.isBusy(), 2000);
+        for (const auto &id : {"a", "b", "c"}) {
+            const auto result = health.statuses().value(id).toMap();
+            QCOMPARE(result.value("state").toString(), QString("error"));
+            QVERIFY(!result.value("detail").toString().isEmpty());
+            QCOMPARE(health.history(id).value("count").toInt(), 0);
+        }
     }
 };
 QTEST_GUILESS_MAIN(TestEndpointHealth)

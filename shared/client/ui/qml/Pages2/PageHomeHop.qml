@@ -108,7 +108,6 @@ PageType {
         onBackupRequested: PageController.goToPage(PageEnum.PageSettingsBackup)
         onRefreshRequested: if (root.actions) root.actions.refreshAll()
         onServiceRefreshRequested: function(id) { if (root.actions && !root.actions.refreshService(id)) PageController.showErrorMessage(root.actions.lastError) }
-        onServiceReloadRequested: function(id) { if (root.actions && !root.actions.reloadServiceProfile(id)) PageController.showErrorMessage(root.actions.lastError) }
         onServiceRemoveRequested: function(id) {
             removeDialog.serviceId = id
             removeDialog.serviceName = (root.locations.serviceInfo(id) || {}).name || id

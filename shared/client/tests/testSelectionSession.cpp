@@ -15,6 +15,66 @@ class TestSelectionSession : public QObject {
     }
     static hop::SelectionSession::Timing timing() { return { 10000, 10000, 10000, 3, 0 }; }
 private slots:
+    void failedHttpRefreshRetriesSelectedCachedLocationBeforeOtherSubscription()
+    {
+        for (bool cachedWorks : {true, false}) {
+            SecureQSettings settings("Hop-Cached-Failover", "memory", nullptr, true, false);
+            SecureServersRepository servers(&settings); populate(servers);
+            auto cached = *servers.nativeConfig("b"); cached.subscription = QJsonObject{{"sourceId", "blanc"}};
+            servers.editServer("b", cached.toJson(), serverConfigUtils::ConfigType::Native);
+            amnezia::ApiV2ServerConfig api {};
+            api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+            api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "awg";
+            api.apiConfig.serverCountryCode = "nl";
+            api.apiConfig.availableCountries = QJsonArray{QJsonObject{{"server_country_code", "nl"}}};
+            servers.addServer("amnezia", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+            hop::LocationCatalog catalog(&servers, &settings);
+            QVERIFY(catalog.toggleLocation("amnezia|nl")); QVERIFY(catalog.toggleLocation("b"));
+            catalog.setMode(hop::LocationCatalog::Automatic); QVERIFY(catalog.select("b"));
+            hop::SelectionSession session(&catalog, timing(), nullptr); session.setRefreshBeforeFailover(true);
+            QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+            QSignalSpy refresh(&session, &hop::SelectionSession::subscriptionRefreshRequested);
+            session.start(); QCOMPARE(session.activeId(), QString("b"));
+            session.transportFailed(session.token(), "old tunnel failed");
+            QCOMPARE(refresh.count(), 1); QCOMPARE(session.state(), hop::SelectionSession::Refreshing);
+            session.subscriptionRefreshed(session.token(), false);
+            QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+            QCOMPARE(attempts.count(), 1);
+            session.suspended(session.token(), true);
+            QTRY_COMPARE(attempts.count(), 2); QCOMPARE(session.activeId(), QString("b"));
+            QCOMPARE(refresh.count(), 1);
+            if (cachedWorks) {
+                session.transportConnected(session.token()); session.healthResult(session.token(), true);
+                QCOMPARE(session.state(), hop::SelectionSession::Healthy);
+                QCOMPARE(attempts.count(), 2);
+            } else {
+                session.transportFailed(session.token(), "cached profile also failed");
+                QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+                session.suspended(session.token(), true);
+                QTRY_COMPARE(attempts.count(), 3); QCOMPARE(session.activeId(), QString("amnezia|nl"));
+                QCOMPARE(refresh.count(), 1);
+            }
+            session.stop();
+        }
+    }
+
+    void networkChangeDuringInitialAttemptKeepsSelectedPoolLocation()
+    {
+        SecureQSettings settings("Hop-Selected-Network-Change", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(hop::LocationCatalog::Automatic);
+        QVERIFY(catalog.select("b"));
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        session.start(); QCOMPARE(session.activeId(), QString("b"));
+        const auto old = session.token(); session.networkChanged();
+        session.transportConnected(old); QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2); QCOMPARE(session.activeId(), QString("b"));
+        session.stop();
+    }
+
     void automaticStartsWithSelectedPoolMemberAndRetainsFailover()
     {
         SecureQSettings settings("Hop-Automatic-Selected", "memory", nullptr, true, false);

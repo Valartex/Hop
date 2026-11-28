@@ -1980,7 +1980,11 @@ Run a check or enable status updates in settings.</translation>
             <source>Повторное обновление подписки; VPN-трафик заблокирован</source>
             <translation>Retrying the subscription update; VPN traffic is blocked</translation>
         </message>
-    </context>
+        <message>
+        <source>Обновление подписки не удалось; подключение с сохранёнными параметрами</source>
+        <translation>Subscription update failed; connecting with saved settings</translation>
+    </message>
+</context>
     <context>
         <name>hop::SubscriptionFetcher</name>
         <message>
@@ -2175,5 +2179,25 @@ Remove the server from the app to continue.</translation>
             <source> Отвяжите неиспользуемое устройство или отзовите ненужный файл в личном кабинете провайдера. Hop не освобождает чужие подключения автоматически.</source>
             <translation> Unlink an unused device or revoke an unused file in the provider dashboard. Hop does not automatically revoke other connections.</translation>
         </message>
-    </context>
+        <message>
+        <source>Ошибка сети при проверке локации. Время ответа сервера не измерено.</source>
+        <translation>Network error while checking the location. Server response time was not measured.</translation>
+    </message>
+    <message>
+        <source>Туннель ответил, но DNS-запрос не завершился. Время ответа не измерено.</source>
+        <translation>The tunnel responded, but the DNS request did not complete. Response time was not measured.</translation>
+    </message>
+    <message>
+        <source>Сервер не ответил на рукопожатие AmneziaWG. Причина может быть в сети или параметрах профиля.</source>
+        <translation>The server did not respond to the AmneziaWG handshake. The network or profile settings may be responsible.</translation>
+    </message>
+    <message>
+        <source>Не удалось выполнить проверку локации. Время ответа сервера не измерено.</source>
+        <translation>Could not check the location. Server response time was not measured.</translation>
+    </message>
+    <message>
+        <source>Проверка остановлена: превышено общее время ожидания. Проверьте нужную локацию отдельно.</source>
+        <translation>The check stopped because the overall waiting time was exceeded. Check the required location separately.</translation>
+    </message>
+</context>
 </TS>

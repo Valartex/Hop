@@ -1980,7 +1980,11 @@
             <source>Повторное обновление подписки; VPN-трафик заблокирован</source>
             <translation>正在重试订阅更新；VPN 流量已被阻止</translation>
         </message>
-    </context>
+        <message>
+        <source>Обновление подписки не удалось; подключение с сохранёнными параметрами</source>
+        <translation>订阅更新失败；正在使用已保存的参数连接</translation>
+    </message>
+</context>
     <context>
         <name>hop::SubscriptionFetcher</name>
         <message>
@@ -2175,5 +2179,25 @@ Remove the server from the app to continue.</source>
             <source> Отвяжите неиспользуемое устройство или отзовите ненужный файл в личном кабинете провайдера. Hop не освобождает чужие подключения автоматически.</source>
             <translation> 请在服务商的个人中心解绑闲置设备或撤销不需要的文件。Hop 不会自动撤销其他连接。</translation>
         </message>
-    </context>
+        <message>
+        <source>Ошибка сети при проверке локации. Время ответа сервера не измерено.</source>
+        <translation>检测节点时发生网络错误。未测量服务器响应时间。</translation>
+    </message>
+    <message>
+        <source>Туннель ответил, но DNS-запрос не завершился. Время ответа не измерено.</source>
+        <translation>隧道已响应，但 DNS 请求未完成。未测量响应时间。</translation>
+    </message>
+    <message>
+        <source>Сервер не ответил на рукопожатие AmneziaWG. Причина может быть в сети или параметрах профиля.</source>
+        <translation>服务器未响应 AmneziaWG 握手。原因可能是网络或配置参数。</translation>
+    </message>
+    <message>
+        <source>Не удалось выполнить проверку локации. Время ответа сервера не измерено.</source>
+        <translation>无法检测节点。未测量服务器响应时间。</translation>
+    </message>
+    <message>
+        <source>Проверка остановлена: превышено общее время ожидания. Проверьте нужную локацию отдельно.</source>
+        <translation>检测已停止：已超过总等待时间。请单独检测所需节点。</translation>
+    </message>
+</context>
 </TS>

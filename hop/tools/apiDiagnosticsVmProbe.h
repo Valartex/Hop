@@ -8,6 +8,8 @@
 #include "core/controllers/connectionController.h"
 #include "core/utils/constants/configKeys.h"
 #include "vpnConnection.h"
+#include "core/controllers/gatewayController.h"
+#include "core/utils/constants/apiConstants.h"
 
 // Проверяем существующую регистрацию гостевого Hop. Не выдаём .conf, не
 // создаём тестовый UUID и не отзываем чужие подключения ради испытания.
@@ -58,6 +60,19 @@ inline int probeApiDiagnosticsInVm(const QString &input, QTextStream &output)
     SecureServersRepository servers(&memory); SecureAppSettingsRepository appSettings(&memory);
     const auto id = servers.addServer(QStringLiteral("diagnostics"), source, serverConfigUtils::configTypeFromJson(source));
     SubscriptionController subscription(&servers, &appSettings);
+    if (input.contains(QStringLiteral("# HopApiDiagnosticsSavedOnly"))) {
+        const auto current = servers.apiV2Config(id);
+        auto text = current->containerConfig(current->defaultContainer).protocolConfig.nativeConfig();
+        const auto dns = current->getDnsPair(QStringLiteral("1.1.1.1"), QStringLiteral("8.8.8.8"));
+        text.replace(QStringLiteral("$PRIMARY_DNS"), dns.first); text.replace(QStringLiteral("$SECONDARY_DNS"), dns.second);
+        QProcess probe; probe.start(QCoreApplication::applicationDirPath() + QStringLiteral("/hop_awg_probe.exe"));
+        if (!probe.waitForStarted(2000)) { return 6; }
+        probe.write(QJsonDocument(QJsonObject { { QStringLiteral("config"), text } }).toJson(QJsonDocument::Compact) + '\n');
+        probe.closeWriteChannel();
+        if (!probe.waitForFinished(14000)) { probe.kill(); probe.waitForFinished(1000); return 6; }
+        output << "Saved profile probe, no API requests: " << probe.readAllStandardOutput() << Qt::endl;
+        return probe.exitCode();
+    }
     QJsonObject account;
     auto error = subscription.getAccountInfo(id, account);
     const auto before = hop::ApiDeviceRegistration::read(account);
@@ -112,6 +127,38 @@ inline int probeApiDiagnosticsInVm(const QString &input, QTextStream &output)
         return started && result.value("state") == "reachable";
     };
     const bool baseline = measure(originalCountry);
+    const auto keyCountry = QRegularExpression(QStringLiteral("# HopApiDiagnosticsKeyCountry=([a-z0-9-]+)")).match(input).captured(1);
+    if (!keyCountry.isEmpty()) {
+        bool restored = false;
+        const auto restoreKeys = qScopeGuard([&] {
+            if (!restored) { subscription.updateServiceFromGateway(id, originalCountry, true, nullptr, nullptr, &baselineKeys); }
+        });
+        GatewayController gateway(appSettings.getGatewayEndpoint(), appSettings.isDevGatewayEnv(), apiDefs::requestTimeoutMsecs,
+            appSettings.isStrictKillSwitchEnabled(), &appSettings);
+        SubscriptionController explicitFalse(&servers, &appSettings,
+            [&gateway](const QString &endpoint, const QJsonObject &payload, QByteArray &response) {
+                auto request = payload; request.insert(QStringLiteral("is_connect_event"), false);
+                return gateway.post(endpoint, request, response);
+            });
+        error = explicitFalse.updateServiceFromGateway(id, keyCountry, false, nullptr, nullptr, &baselineKeys);
+        output << "Other country reused-key explicit-false API: " << int(error) << Qt::endl;
+        const bool reused = error == amnezia::ErrorCode::NoError && measure(keyCountry);
+        error = subscription.updateServiceFromGateway(id, keyCountry, false, nullptr, nullptr, &baselineKeys);
+        output << "Other country reused-key omitted-flag API: " << int(error) << Qt::endl;
+        const bool omitted = error == amnezia::ErrorCode::NoError && measure(keyCountry);
+        error = subscription.updateServiceFromGateway(id, keyCountry, false);
+        output << "Other country fresh-key API: " << int(error) << Qt::endl;
+        const bool fresh = error == amnezia::ErrorCode::NoError && measure(keyCountry);
+        error = subscription.updateServiceFromGateway(id, originalCountry, true, nullptr, nullptr, &baselineKeys);
+        restored = error == amnezia::ErrorCode::NoError;
+        output << "Original-key restore API: " << int(error) << Qt::endl;
+        const bool retained = restored && measure(originalCountry);
+        error = subscription.getAccountInfo(id, account);
+        const auto after = hop::ApiDeviceRegistration::read(account);
+        output << "Other-country comparison baseline/reused/omitted/fresh/restored: " << baseline << '/' << reused << '/' << omitted << '/' << fresh << '/' << retained
+            << "; slots after: " << after.used << "; same registrations/files: " << before.sameSlots(after) << Qt::endl;
+        return error == amnezia::ErrorCode::NoError && before.sameSlots(after) && restored ? 0 : 6;
+    }
     if (input.contains(QStringLiteral("# HopApiDiagnosticsFreshKey"))) {
         // Сравниваем штатное обновление со старым ключом только в гостевой регистрации.
         // Всегда возвращаем исходный ключ; файлы и новые UUID не создаются.

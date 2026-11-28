@@ -351,7 +351,7 @@ ErrorCode SubscriptionController::updateServiceFromGateway(const QString &server
                                      .addField(apiDefs::key::serviceProtocol, serviceProtocol)
                                      .addField(apiDefs::key::publicKey, publicKeyForProtocol(serviceProtocol, protocolData))
                                      .addField(apiDefs::key::authData, apiV2->authData.toJson())
-                                     .addField(apiDefs::key::isConnectEvent, existingProtocolData ? QJsonValue(false) : isConnectEvent ? QJsonValue(true) : QJsonValue())
+                                     .addField(apiDefs::key::isConnectEvent, isConnectEvent ? QJsonValue(true) : QJsonValue())
                                      .build();
 
     QByteArray responseBody;
@@ -410,10 +410,20 @@ ErrorCode SubscriptionController::prepareDiagnosticProfile(const QString &server
     if (!known) { return ErrorCode::InternalError; }
     ProtocolData keys;
     if (!diagnosticProtocolData(*api, keys)) { return ErrorCode::NotImplementedError; }
-    const auto retry = [this](auto operation) {
+    if (!m_requestExecutor) {
+        // Три запроса диагностики используют один SDK-клиент и одну конфигурацию
+        // транспорта, без повторного поиска шлюза между запросами аккаунта/профиля.
+        GatewayController gateway(m_appSettingsRepository->getGatewayEndpoint(api->apiConfig.isTestPurchase),
+            m_appSettingsRepository->isDevGatewayEnv(api->apiConfig.isTestPurchase), apiDefs::requestTimeoutMsecs,
+            m_appSettingsRepository->isStrictKillSwitchEnabled(), m_appSettingsRepository);
+        SubscriptionController pooled(m_serversRepository, m_appSettingsRepository,
+            [&gateway](const QString &endpoint, const QJsonObject &payload, QByteArray &response) { return gateway.post(endpoint, payload, response); });
+        return pooled.prepareDiagnosticProfile(serverId, country, detail, stopService);
+    }
+    const auto retry = [](auto operation) {
         auto result = operation();
         if (result == ErrorCode::ApiConfigDownloadError || result == ErrorCode::ApiConfigTimeoutError) {
-            if (!m_requestExecutor) { QThread::msleep(500); }
+            QThread::msleep(500);
             result = operation();
         }
         return result;
@@ -513,6 +523,7 @@ ErrorCode SubscriptionController::applyUpdatedServiceConfig(const QString &serve
 
     newApiV2Config.apiConfig.vpnKey = apiV2->apiConfig.vpnKey;
     newApiV2Config.apiConfig.subscriptionExpiredByServer = false;
+    newApiV2Config.apiConfig.profileRefreshRequired = false;
 
     newApiV2Config.authData = apiV2->authData;
     newApiV2Config.crc = apiV2->crc;
@@ -724,7 +735,7 @@ ErrorCode SubscriptionController::validateAndUpdateConfig(const QString &serverI
         return updateServiceFromGateway(serverId, apiV2->apiConfig.serverCountryCode, true, captchaInfoOut, usedProtocolDataOut);
     }
 
-    if (isApiKeyExpired(serverId)) {
+    if (apiV2->apiConfig.profileRefreshRequired || isApiKeyExpired(serverId)) {
         qDebug() << "attempt to update api config by expires_at event";
         return updateServiceFromGateway(serverId, apiV2->apiConfig.serverCountryCode, true, captchaInfoOut, usedProtocolDataOut);
     }

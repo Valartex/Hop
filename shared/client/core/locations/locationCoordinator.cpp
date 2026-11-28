@@ -187,7 +187,20 @@ bool LocationCoordinator::enqueueServiceOperation(const QString &id, const QStri
     m_serviceActions.insert(id, action); m_catalogQueue.append(id);
     emit catalogRefreshChanged(); drainCatalog(); return true;
 }
-bool LocationCoordinator::reloadProfile(const QString &id) { return enqueueServiceOperation(id, QStringLiteral("reload")); }
+void LocationCoordinator::refreshSubscription(const QString &id)
+{
+    auto api = m_servers->apiV2Config(id);
+    if (!api) { return; }
+    // Получение новых параметров откладывается до проверки или подключения:
+    // обновление каталога не заменяет ключ работающего VPN-туннеля.
+    api->apiConfig.profileRefreshRequired = true;
+    m_servers->editServer(id, api->toJson(), m_servers->serverKind(id));
+    refreshCatalog(id);
+}
+void LocationCoordinator::refreshSubscriptions()
+{
+    for (const auto &id : m_servers->orderedServerIds()) { refreshSubscription(id); }
+}
 bool LocationCoordinator::unlinkService(const QString &id) { return enqueueServiceOperation(id, QStringLiteral("unlink")); }
 void LocationCoordinator::refreshProfileBeforeRetry(const QString &id)
 {
@@ -213,8 +226,7 @@ void LocationCoordinator::drainCatalog()
         { QStringLiteral("gatewayState"), QString::fromLatin1(m_appSettings->readGatewayProxyUrls(QStringLiteral("agw_state")).toBase64()) } };
     auto *process = new PlatformTask(this); m_catalogProcess = process; m_catalogCurrent = id;
     m_catalogStatuses.insert(id, QVariantMap { { QStringLiteral("state"), QStringLiteral("loading") },
-        { QStringLiteral("message"), action == QStringLiteral("unlink") ? tr("Отвязка устройства…")
-            : action == QStringLiteral("reload") ? tr("Обновление профиля подключения…") : tr("Загрузка локаций…") } });
+        { QStringLiteral("message"), action == QStringLiteral("unlink") ? tr("Отвязка устройства…") : tr("Загрузка локаций…") } });
     process->setProgram(m_providerPath); process->setArguments({ QStringLiteral("--provider-task") });
     process->setProcessEnvironment(controlPlane::environment());
     const auto input = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
@@ -248,18 +260,11 @@ void LocationCoordinator::drainCatalog()
             m_serviceActions.remove(id);
             bool valid = code == 0 && status == QProcess::NormalExit && response.value(QStringLiteral("code")).toInt(-1) == 0 && current
                 && QCryptographicHash::hash(QJsonDocument(current->toJson()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256) == fingerprint;
-            if (valid && action == QStringLiteral("unlink")) {
+            if (valid) {
                 valid = m_servers->removeServersChecked({ id }); m_forceProfiles.remove(id);
-            } else if (valid) {
-                const auto server = response.value(QStringLiteral("server")).toObject();
-                const auto prepared = amnezia::ApiV2ServerConfig::fromJson(server);
-                valid = serverConfigUtils::isConfigFormatVersionSupported(server) && serverConfigUtils::configTypeFromJson(server) == m_servers->serverKind(id)
-                    && prepared.hasContainers() && prepared.apiConfig.serverCountryCode == country;
-                if (valid) { m_servers->editServer(id, server, m_servers->serverKind(id)); m_forceProfiles.remove(id); }
             }
-            const auto message = valid ? action == QStringLiteral("unlink") ? tr("Устройство отвязано, подписка удалена из Hop.") : tr("Профиль подключения обновлён.")
-                : action == QStringLiteral("unlink") ? tr("Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.")
-                : providerFailureMessage(response.value(QStringLiteral("code")).toInt(-1), response.value(QStringLiteral("captchaRequired")).toBool());
+            const auto message = valid ? tr("Устройство отвязано, подписка удалена из Hop.")
+                : tr("Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.");
             m_catalogStatuses.insert(id, QVariantMap { { QStringLiteral("state"), valid ? QStringLiteral("ready") : QStringLiteral("error") }, { QStringLiteral("message"), message } });
             emit catalogRefreshChanged(); emit serviceOperationFinished(id, valid, message);
             QTimer::singleShot(0, this, &LocationCoordinator::drainCatalog); return;

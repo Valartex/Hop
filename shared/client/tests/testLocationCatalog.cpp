@@ -241,7 +241,7 @@ private slots:
         QVERIFY(limit.contains("1108")); QVERIFY(limit.contains(QStringLiteral("7 из 7")));
     }
 #ifdef Q_OS_WIN
-    void profileReloadAndUnlinkPreserveSubscriptionOnProviderFailure()
+    void subscriptionRefreshInvalidatesProfilesAndUnlinkPreservesDataOnFailure()
     {
         SecureQSettings settings("Hop-Provider-Operations", "memory", nullptr, true, false);
         SecureServersRepository servers(&settings); SecureAppSettingsRepository appSettings(&settings);
@@ -259,24 +259,29 @@ private slots:
             QCoreApplication::applicationDirPath() + "/hop_fake_provider.exe");
         QSignalSpy operations(&coordinator, &hop::LocationCoordinator::serviceOperationFinished);
         QSignalSpy blocked(&coordinator, &hop::LocationCoordinator::preparationFailed);
-        QVERIFY(coordinator.reloadProfile("api")); coordinator.toggleConnection();
-        QVERIFY(!coordinator.running()); QCOMPARE(blocked.size(), 1);
-        QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 1, 5000); QVERIFY(operations.last().at(1).toBool());
-        QVERIFY(!servers.apiV2Config("api")->apiConfig.publicKey.expiresAt.isEmpty());
+        const auto containers = servers.apiV2Config("api")->toJson().value("containers");
+        coordinator.refreshSubscription("api");
+        QVERIFY(servers.apiV2Config("api")->apiConfig.profileRefreshRequired);
+        QVERIFY(amnezia::ApiV2ServerConfig::fromJson(servers.apiV2Config("api")->toJson()).apiConfig.profileRefreshRequired);
+        QTRY_VERIFY_WITH_TIMEOUT(!coordinator.refreshing(), 5000);
+        QCOMPARE(servers.apiV2Config("api")->toJson().value("containers"), containers);
+        QVERIFY(servers.apiV2Config("api")->apiConfig.profileRefreshRequired);
+        QVERIFY(!coordinator.running()); QCOMPARE(operations.size(), 0);
         api = *servers.apiV2Config("api"); api.description = "probe-error";
         servers.editServer("api", api.toJson(), servers.serverKind("api"));
         const auto before = servers.apiV2Config("api")->toJson();
-        QVERIFY(coordinator.reloadProfile("api")); QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 2, 5000);
-        QVERIFY(!operations.last().at(1).toBool()); QCOMPARE(servers.apiV2Config("api")->toJson(), before);
-        QVERIFY(coordinator.unlinkService("api")); QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 3, 5000);
+        QVERIFY(coordinator.unlinkService("api")); coordinator.toggleConnection();
+        QVERIFY(!coordinator.running()); QCOMPARE(blocked.size(), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 1, 5000);
         QVERIFY(!operations.last().at(1).toBool()); QVERIFY(servers.apiV2Config("api"));
+        QCOMPARE(servers.apiV2Config("api")->toJson(), before);
         const auto identity = appSettings.getInstallationUuid(false);
         settings.remove("Conf/installationUuid");
         QVERIFY(!coordinator.unlinkService("api")); QVERIFY(appSettings.getInstallationUuid(false).isEmpty());
-        QCOMPARE(operations.size(), 3); QVERIFY(servers.apiV2Config("api"));
+        QCOMPARE(operations.size(), 1); QVERIFY(servers.apiV2Config("api"));
         settings.setValue("Conf/installationUuid", identity);
         api.description = "working"; servers.editServer("api", api.toJson(), servers.serverKind("api"));
-        QVERIFY(coordinator.unlinkService("api")); QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 4, 5000);
+        QVERIFY(coordinator.unlinkService("api")); QTRY_COMPARE_WITH_TIMEOUT(operations.size(), 2, 5000);
         QVERIFY(operations.last().at(1).toBool()); QVERIFY(!servers.apiV2Config("api"));
     }
 

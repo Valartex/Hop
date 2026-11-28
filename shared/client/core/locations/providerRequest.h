@@ -11,7 +11,7 @@ inline QJsonObject executeProviderRequest(const QJsonObject &request)
 {
     const auto action = request.value(QStringLiteral("action")).toString();
     if (action != QStringLiteral("prepare") && action != QStringLiteral("catalog") && action != QStringLiteral("probe")
-        && action != QStringLiteral("reload") && action != QStringLiteral("unlink")) { return QJsonObject { { QStringLiteral("code"), 2 } }; }
+        && action != QStringLiteral("unlink")) { return QJsonObject { { QStringLiteral("code"), 2 } }; }
     // Чистый Go resolver SDK отправляет запросы от Hop.exe; разрешение ограничено DNS-адресами этой сети.
     for (const auto &resolver : controlPlane::resolvers()) {
         controlPlane::permit(resolver, 53, true);
@@ -48,7 +48,7 @@ inline QJsonObject executeProviderRequest(const QJsonObject &request)
         const auto original = servers.apiV2Config(id);
         const auto country = request.value(QStringLiteral("country")).toString();
         const auto selected = country.isEmpty() ? original->apiConfig.serverCountryCode : country;
-        error = action == QStringLiteral("reload") || request.value(QStringLiteral("force")).toBool()
+        error = request.value(QStringLiteral("force")).toBool()
             || selected != original->apiConfig.serverCountryCode
             ? subscription.updateServiceFromGateway(id, selected, true, &captcha)
             : subscription.validateAndUpdateConfig(id, original->hasContainers(), &captcha);

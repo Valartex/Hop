@@ -55,11 +55,14 @@ private:
     QByteArray probeConfiguration(const QString &id, bool &awg) const;
     bool canPrepareLocation(const QString &id) const;
     bool conflictsWithActiveTunnel(const QString &id, const QByteArray &config) const;
+    static QByteArray awgPeerIdentity(const QByteArray &config);
     void prepareLocation(const QString &id);
     SecureServersRepository *m_servers;
     SecureAppSettingsRepository *m_appSettings = nullptr;
     QString m_providerPath;
     QPointer<PlatformTask> m_preparing;
+    qint64 m_nextPreparationAt = 0;
+    bool m_preparationWakePending = false;
     QHash<QString, QJsonObject> m_probeProfiles;
     QHash<QString, qint64> m_probeProfileAt;
     qsizetype m_probeProfileBytes = 0;
@@ -71,9 +74,11 @@ private:
     QElapsedTimer m_clock;
     QTimer m_freshness;
     QTimer m_autoRefresh;
+    QTimer m_batchDeadline;
     QQueue<QString> m_queue;
     QHash<PlatformTask *, QString> m_active;
     QSet<PlatformTask *> m_awgActive;
+    QHash<PlatformTask *, QByteArray> m_awgPeers;
     QHash<QString, Result> m_results;
     LocationHealthHistory m_history;
     LocationHistoryStore *m_store = nullptr;

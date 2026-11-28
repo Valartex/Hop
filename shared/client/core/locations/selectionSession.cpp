@@ -44,7 +44,9 @@ void SelectionSession::setState(State state, const QString &message)
 {
     m_state = state; m_status = message;
     if (state == Healthy || state == Stopped) { m_startupTimer.stop(); }
-    qInfo() << "Hop selection state" << int(state) << "running" << m_running << "attempt" << m_generation;
+    qInfo() << "Hop selection state" << int(state) << "running" << m_running << "attempt" << m_generation
+        << "sourceKind" << m_catalog->serviceInfo(m_active).value("kind").toString()
+        << "selected" << (m_active == m_catalog->selectedId()) << "mode" << m_catalog->mode();
     emit changed();
 }
 void SelectionSession::start()
@@ -196,7 +198,9 @@ void SelectionSession::setNetworkOnline(bool online)
 }
 void SelectionSession::networkChanged()
 {
-    m_badLatency.invalidate(); m_attempted.clear(); m_lastHealthy.clear(); m_preferred.clear();
+    const auto preferred = m_catalog->mode() == LocationCatalog::Automatic
+        && (m_state == Preparing || m_state == Verifying || m_state == Refreshing) ? m_active : QString();
+    m_badLatency.invalidate(); m_attempted.clear(); m_lastHealthy.clear(); m_preferred = preferred;
     if (m_catalog->restrictedMode() == 2) { m_restrictedPhase = false; }
     if (!m_running || m_state == Suspending) { return; }
     m_healthTimer.stop(); m_attemptTimer.stop(); m_retryTimer.stop();
@@ -331,7 +335,11 @@ void SelectionSession::subscriptionRefreshed(const QString &value, bool successf
     if (!m_running || value != token() || m_state != Refreshing) { return; }
     m_attemptTimer.stop();
     const auto entry = m_catalog->entry(m_active);
-    if (!successful && !m_refreshDetached && allowDetachedRetry && m_networkOnline) {
+    const bool cachedRetry = !successful && entry && entry->enabled
+        && m_catalog->serviceInfo(m_active).value("kind") == QStringLiteral("http");
+    qInfo() << "Hop subscription refresh result" << "successful" << successful << "cachedRetry" << cachedRetry
+        << "detached" << m_refreshDetached;
+    if (!successful && !cachedRetry && !m_refreshDetached && allowDetachedRetry && m_networkOnline) {
         m_refreshDetachPending = true;
         ++m_generation;
         setState(Suspending, tr("Повтор обновления без сбойного туннеля; защита сохраняется"));
@@ -340,16 +348,18 @@ void SelectionSession::subscriptionRefreshed(const QString &value, bool successf
     }
     if (m_refreshDetached) {
         m_refreshDetached = false;
-        if (successful && entry && entry->enabled) { m_preferred = m_active; m_attempted.remove(m_active); }
+        if ((successful || cachedRetry) && entry && entry->enabled) { m_preferred = m_active; m_attempted.remove(m_active); }
         else { m_attempted.insert(m_active); emit locationHealth(m_active, QStringLiteral("unreachable")); }
-        setState(Suspending, successful ? tr("Подписка обновлена; подключение") : m_failureReason);
+        setState(Suspending, successful ? tr("Подписка обновлена; подключение")
+            : cachedRetry ? tr("Обновление подписки не удалось; подключение с сохранёнными параметрами") : m_failureReason);
         suspended(token(), true);
         return;
     }
-    if (successful && entry && entry->enabled) {
+    if ((successful || cachedRetry) && entry && entry->enabled) {
         m_preferred = m_active; m_attempted.remove(m_active);
         ++m_generation;
-        setState(Suspending, tr("Подписка обновлена; повторное подключение к текущей локации"));
+        setState(Suspending, successful ? tr("Подписка обновлена; повторное подключение к текущей локации")
+            : tr("Обновление подписки не удалось; подключение с сохранёнными параметрами"));
         emit suspendRequested(token());
     } else { failed(m_failureReason); }
 }

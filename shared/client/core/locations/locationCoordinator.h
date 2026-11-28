@@ -29,7 +29,8 @@ public:
     Q_INVOKABLE void disconnectManually();
     Q_INVOKABLE void refreshCatalogs();
     Q_INVOKABLE void refreshCatalog(const QString &serviceId);
-    bool reloadProfile(const QString &serviceId);
+    void refreshSubscription(const QString &serviceId);
+    void refreshSubscriptions();
     bool unlinkService(const QString &serviceId);
     void refreshProfileBeforeRetry(const QString &serviceId);
     Q_INVOKABLE bool checkCurrentLocation(const QString &id);

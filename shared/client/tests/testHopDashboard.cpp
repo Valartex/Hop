@@ -337,6 +337,7 @@ ApplicationWindow {
         locationsAvailable: true; subscriptionCount: 2; selectedServerId: "a"
         locationMarks: ({a:{automaticMember:true,priority:1}, c:{automaticMember:true,priority:2}})
         serviceNames: ({first:"BlancVPN", second:"Amnezia Premium"})
+        serviceActions: ({first:{canRefresh:true,canRemove:true},second:{canRefresh:true,canRemove:true}})
         serverModel: ListModel {
             ListElement { serverId:"a"; name:"Amsterdam"; serverDescription:"VLESS / Reality"; serviceId:"first"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
             ListElement { serverId:"b"; name:"Rotterdam"; serverDescription:"VLESS"; serviceId:"first"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
@@ -367,6 +368,23 @@ ApplicationWindow {
         QTRY_VERIFY(visual("hopLocationRow_0") && locationRowVisible(window, 0));
         QTRY_VERIFY(visual("hopLocationRow_1") && locationRowVisible(window, 1));
         capture("desktop-groups-expanded");
+        QSignalSpy refresh(dashboard, SIGNAL(serviceRefreshRequested(QString)));
+        for (const auto &service : {QStringLiteral("first"), QStringLiteral("second")}) {
+            auto *actions = visual("hopServiceActions_" + service); QVERIFY(actions);
+            click(actions);
+            QTRY_VERIFY(visual("hopServiceRefresh_" + service) && visual("hopServiceRefresh_" + service)->isVisible());
+            auto *refreshItem = visual("hopServiceRefresh_" + service);
+            auto *removeItem = visual("hopServiceRemove_" + service); QVERIFY(removeItem);
+            QVERIFY(!visual("hopServiceReload_" + service));
+            QTRY_VERIFY(qAbs(removeItem->mapToScene(QPointF()).y()
+                - refreshItem->mapToScene(QPointF(0, refreshItem->height())).y()) < 1);
+            capture("desktop-service-menu-" + service);
+            click(refreshItem);
+            QTRY_VERIFY(!refreshItem->isVisible());
+        }
+        QCOMPARE(refresh.size(), 2);
+        QCOMPARE(refresh[0][0].toString(), QStringLiteral("first"));
+        QCOMPARE(refresh[1][0].toString(), QStringLiteral("second"));
         click(visual("hopServiceToggle_first"));
         QTRY_VERIFY(!locationRowVisible(window, 0));
         QTRY_VERIFY(!locationRowVisible(window, 1));

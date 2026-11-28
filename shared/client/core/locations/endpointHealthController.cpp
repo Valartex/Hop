@@ -8,6 +8,7 @@
 #include <QCryptographicHash>
 #include <QRegularExpression>
 #include <QUuid>
+#include <QSignalBlocker>
 #include "core/repositories/secureAppSettingsRepository.h"
 #include "core/locations/controlPlaneResolver.h"
 #include "core/locations/apiCatalogSnapshot.h"
@@ -31,6 +32,22 @@ EndpointHealthController::EndpointHealthController(SecureServersRepository *serv
     m_autoRefresh.setObjectName(QStringLiteral("hopHealthRefreshTimer"));
     m_autoRefresh.setParent(this);
     connect(&m_autoRefresh, &QTimer::timeout, this, &EndpointHealthController::scheduledCheckRequested);
+    m_batchDeadline.setObjectName(QStringLiteral("hopHealthBatchDeadline"));
+    m_batchDeadline.setParent(this); m_batchDeadline.setSingleShot(true);
+    connect(this, &EndpointHealthController::changed, this, [this] { if (!isBusy()) { m_batchDeadline.stop(); } });
+    connect(&m_batchDeadline, &QTimer::timeout, this, [this] {
+        QStringList interrupted;
+        for (auto it = m_results.cbegin(); it != m_results.cend(); ++it) {
+            if (it->state == QStringLiteral("checking")) { interrupted.append(it.key()); }
+        }
+        const auto detail = QObject::tr("Проверка остановлена: превышено общее время ожидания. Проверьте нужную локацию отдельно.");
+        {
+            const QSignalBlocker block(this);
+            cancel();
+            for (const auto &id : interrupted) { m_results[id] = { QStringLiteral("error"), -1, -1, detail }; }
+        }
+        emit changed();
+    });
     m_freshness.setInterval(30000);
     connect(&m_freshness, &QTimer::timeout, this, [this]() {
         bool updated = false;
@@ -116,6 +133,7 @@ bool EndpointHealthController::enqueueCheck(const QString &id)
 
 void EndpointHealthController::cancel()
 {
+    m_batchDeadline.stop();
     m_queue.clear();
     if (m_preparing) {
         auto *process = m_preparing.data(); m_preparing = nullptr;
@@ -124,6 +142,7 @@ void EndpointHealthController::cancel()
     const auto processes = m_active.keys();
     m_active.clear();
     m_awgActive.clear();
+    m_awgPeers.clear();
     for (auto *process : processes) {
         disconnect(process, nullptr, this, nullptr);
         process->kill();
@@ -170,32 +189,46 @@ void EndpointHealthController::checkLocations(const QStringList &ids)
     if (isBusy() || !available()) { return; }
     m_preparationFailures.clear();
     for (const auto &id : ids) { enqueueCheck(id); }
+    if (ids.size() > 1 && isBusy()) { m_batchDeadline.start(240000); }
     dispatch();
     emit changed();
 }
 
 void EndpointHealthController::dispatch()
 {
-    if (m_preparing) { return; }
-    while (m_active.size() < 2 && !m_queue.isEmpty()) {
-        const auto id = m_queue.head();
+    // Подготовка следующего профиля не задерживает уже готовые сетевые пробы.
+    // Совпадающий клиент/сервер по-прежнему проверяется последовательно.
+    const auto pending = m_queue;
+    for (const auto &id : pending) {
         bool awg = false;
         const auto config = probeConfiguration(id, awg);
-        if (awg && !m_awgActive.isEmpty()) { return; }
         if (config.isEmpty() && canPrepareLocation(id)) {
             const auto service = id.left(id.indexOf('|'));
             if (m_preparationFailures.contains(service)) {
-                m_queue.dequeue(); m_results[id] = { QStringLiteral("error"), -1, -1, m_preparationFailures.value(service) }; continue;
+                m_queue.removeAll(id); m_results[id] = { QStringLiteral("error"), -1, -1, m_preparationFailures.value(service) }; continue;
             }
-            if (!m_active.isEmpty()) { return; }
-            prepareLocation(id); return;
+            if (!m_preparing) {
+                const auto pause = m_nextPreparationAt - m_clock.elapsed();
+                if (pause <= 0) {
+                    m_nextPreparationAt = m_clock.elapsed() + 2000;
+                    prepareLocation(id);
+                } else if (!m_preparationWakePending) {
+                    m_preparationWakePending = true;
+                    QTimer::singleShot(int(pause), this, [this] { m_preparationWakePending = false; dispatch(); emit changed(); });
+                }
+            }
+            continue;
         }
-        m_queue.dequeue();
-        if (config.isEmpty()) { m_results[id] = { QStringLiteral("unsupported") }; continue; }
-        if (awg && conflictsWithActiveTunnel(id, config)) { m_results[id] = { QStringLiteral("deferred") }; continue; }
+        if (config.isEmpty()) { m_queue.removeAll(id); m_results[id] = { QStringLiteral("unsupported") }; continue; }
+        if (awg && conflictsWithActiveTunnel(id, config)) { m_queue.removeAll(id); m_results[id] = { QStringLiteral("deferred") }; continue; }
+        const auto peer = awg ? awgPeerIdentity(config) : QByteArray();
+        if (awg ? m_awgActive.size() >= 4 || (!m_awgActive.isEmpty() && (peer.isEmpty() || m_awgPeers.values().contains(QByteArray()) || m_awgPeers.values().contains(peer)))
+                : m_active.size() - m_awgActive.size() >= 2) { continue; }
+        m_queue.removeAll(id);
         auto *process = new PlatformTask(this);
+        process->setProperty("hopProbeStartedAt", m_clock.elapsed());
         m_active.insert(process, id);
-        if (awg) { m_awgActive.insert(process); }
+        if (awg) { m_awgActive.insert(process); m_awgPeers.insert(process, peer); }
         process->setProgram(awg ? m_awgProbePath : m_probePath);
         process->setProcessChannelMode(QProcess::SeparateChannels);
         connect(process, &QProcess::started, this, [process, config]() {
@@ -216,15 +249,35 @@ void EndpointHealthController::completed(PlatformTask *process, int exitCode, QP
 {
     if (!m_active.contains(process)) { return; }
     const auto id = m_active.take(process);
-    m_awgActive.remove(process);
+    const bool awg = m_awgActive.remove(process);
+    m_awgPeers.remove(process);
     const auto output = process->readAllStandardOutput();
     const auto response = output.size() <= 1024 ? QJsonDocument::fromJson(output).object() : QJsonObject();
     const auto latency = response.value(QStringLiteral("latencyMs")).toInt(-1);
     const bool ok = exitCode == 0 && exitStatus == QProcess::NormalExit
         && response.value(QStringLiteral("ok")).toBool() && latency >= 0 && latency <= 15000;
     const bool unsupported = exitStatus == QProcess::NormalExit && exitCode == 4 && response.value(QStringLiteral("unsupported")).toBool();
-    m_results[id] = { ok ? QStringLiteral("reachable") : unsupported ? QStringLiteral("unsupported") : QStringLiteral("unreachable"), ok ? latency : -1, m_clock.elapsed() };
-    if (!unsupported) { recordSample(id, ok ? latency : -1); }
+    const auto reason = response.value(QStringLiteral("reason")).toString();
+    const auto statistics = response.value(QStringLiteral("statistics")).toObject();
+    const bool localFailure = awg && !ok && !unsupported && (exitCode < 0 || exitStatus != QProcess::NormalExit || (!reason.isEmpty() && reason != QLatin1String("reply"))
+        || statistics.value(QStringLiteral("transportCode")).toInt() != 0);
+    QString detail;
+    if (localFailure) { detail = QObject::tr("Не удалось выполнить проверку локации. Время ответа сервера не измерено."); }
+    else if (awg && !ok && !unsupported && reason == QLatin1String("reply")) {
+        detail = statistics.value(QStringLiteral("last_handshake_time_sec")).toDouble() > 0
+            ? QObject::tr("Туннель ответил, но DNS-запрос не завершился. Время ответа не измерено.")
+            : QObject::tr("Сервер не ответил на рукопожатие AmneziaWG. Причина может быть в сети или параметрах профиля.");
+    }
+    m_results[id] = { ok ? QStringLiteral("reachable") : unsupported ? QStringLiteral("unsupported") : localFailure ? QStringLiteral("error") : QStringLiteral("unreachable"),
+        ok ? latency : -1, m_clock.elapsed(), detail };
+    if (!unsupported && !localFailure) { recordSample(id, ok ? latency : -1); }
+    if (awg) {
+        qInfo().noquote() << QStringLiteral("Hop AWG diagnostic: ok=%1 reason=%2 handshake=%3 rx=%4 tx=%5 transport=%6 elapsedMs=%7")
+            .arg(ok).arg(reason).arg(statistics.value(QStringLiteral("last_handshake_time_sec")).toDouble() > 0)
+            .arg(statistics.value(QStringLiteral("rx_bytes")).toDouble()).arg(statistics.value(QStringLiteral("tx_bytes")).toDouble())
+            .arg(statistics.value(QStringLiteral("transportCode")).toInt())
+            .arg(m_clock.elapsed() - process->property("hopProbeStartedAt").toLongLong());
+    }
     disconnect(process, nullptr, this, nullptr);
     process->deleteLater();
     m_freshness.start();
@@ -250,6 +303,8 @@ QByteArray EndpointHealthController::probeConfiguration(const QString &id, bool 
         if (m_probeProfiles.contains(id)) {
             if (m_clock.elapsed() - m_probeProfileAt.value(id) >= 10 * 60000) { return {}; }
             api = amnezia::ApiV2ServerConfig::fromJson(m_probeProfiles.value(id));
+        } else if (api.apiConfig.profileRefreshRequired) {
+            return {};
         }
         if (!api.hasContainers() || api.apiConfig.serverCountryCode != country) { return {}; }
         container = api.containerConfig(api.defaultContainer);
@@ -297,17 +352,20 @@ bool EndpointHealthController::conflictsWithActiveTunnel(const QString &id, cons
     const auto active = probeConfiguration(m_activeLocationId, awg);
     if (active.isEmpty()) { return true; }
     if (!awg) { return false; }
-    const auto keys = [](const QByteArray &bytes) {
-        const auto text = QJsonDocument::fromJson(bytes).object().value(QStringLiteral("config")).toString();
-        const auto field = [&](const QString &name) {
-            return QRegularExpression(QStringLiteral("^\\s*%1\\s*=\\s*([^\\s#;]+)").arg(name),
-                QRegularExpression::MultilineOption | QRegularExpression::CaseInsensitiveOption).match(text).captured(1);
-        };
-        return qMakePair(field(QStringLiteral("PrivateKey")), field(QStringLiteral("PublicKey")));
+    const auto current = awgPeerIdentity(active), candidate = awgPeerIdentity(config);
+    return current.isEmpty() || candidate.isEmpty() || current == candidate;
+}
+
+QByteArray EndpointHealthController::awgPeerIdentity(const QByteArray &config)
+{
+    const auto text = QJsonDocument::fromJson(config).object().value(QStringLiteral("config")).toString();
+    const auto field = [&](const QString &name) {
+        return QRegularExpression(QStringLiteral("^\\s*%1\\s*=\\s*([^\\s#;]+)").arg(name),
+            QRegularExpression::MultilineOption | QRegularExpression::CaseInsensitiveOption).match(text).captured(1);
     };
-    const auto current = keys(active), candidate = keys(config);
-    return current.first.isEmpty() || current.second.isEmpty() || candidate.first.isEmpty() || candidate.second.isEmpty()
-        || current == candidate;
+    const auto client = field(QStringLiteral("PrivateKey")), server = field(QStringLiteral("PublicKey"));
+    return client.isEmpty() || server.isEmpty() ? QByteArray()
+        : QCryptographicHash::hash((client + QLatin1Char('|') + server).toUtf8(), QCryptographicHash::Sha256);
 }
 
 void EndpointHealthController::prepareLocation(const QString &id)
@@ -322,6 +380,7 @@ void EndpointHealthController::prepareLocation(const QString &id)
         { QStringLiteral("gateway"), m_appSettings->getGatewayEndpoint() }, { QStringLiteral("strict"), m_appSettings->isStrictKillSwitchEnabled() },
         { QStringLiteral("gatewayState"), QString::fromLatin1(m_appSettings->readGatewayProxyUrls(QStringLiteral("agw_state")).toBase64()) } };
     auto *process = new PlatformTask(this); m_preparing = process;
+    const auto startedAt = m_clock.elapsed();
     process->setProgram(m_providerPath); process->setArguments({ QStringLiteral("--provider-task") });
     process->setProcessEnvironment(controlPlane::environment());
     const auto input = QJsonDocument(request).toJson(QJsonDocument::Compact) + '\n';
@@ -332,7 +391,7 @@ void EndpointHealthController::prepareLocation(const QString &id)
         output->append(process->readAllStandardOutput());
         if (output->size() > 2 * 1024 * 1024) { output->clear(); process->kill(); }
     });
-    const auto finish = [this, process, output, id, service, fingerprint](int code, QProcess::ExitStatus status) {
+    const auto finish = [this, process, output, id, service, fingerprint, startedAt](int code, QProcess::ExitStatus status) {
         if (m_preparing != process) { return; }
         output->append(process->readAllStandardOutput());
         m_preparing = nullptr; disconnect(process, nullptr, this, nullptr); process->deleteLater();
@@ -355,6 +414,8 @@ void EndpointHealthController::prepareLocation(const QString &id)
             && SubscriptionController::diagnosticProtocolData(*current, originalKeys)
             && SubscriptionController::diagnosticProtocolData(prepared, preparedKeys)
             && originalKeys.wireGuardClientPrivKey == preparedKeys.wireGuardClientPrivKey;
+        qInfo().noquote() << QStringLiteral("Hop diagnostic profile: elapsedMs=%1 api=%2 valid=%3")
+            .arg(m_clock.elapsed() - startedAt).arg(apiCode).arg(valid);
         if (valid) {
             if (m_probeProfiles.contains(id)) { m_probeProfileBytes -= QJsonDocument(m_probeProfiles.value(id)).toJson(QJsonDocument::Compact).size(); }
             if (m_probeProfileBytes + profileBytes > 8 * 1024 * 1024 || m_probeProfiles.size() >= 128) {
@@ -369,7 +430,7 @@ void EndpointHealthController::prepareLocation(const QString &id)
             }
         } else {
             qWarning().noquote() << QStringLiteral("Hop diagnostic profile rejected: exit=%1 api=%2 bytes=%3 slots=%4 sourceKey=%5 returnedKey=%6 country=%7 format=%8 auth=%9")
-                .arg(code).arg(response.value(QStringLiteral("code")).toInt(-1)).arg(output->size())
+                .arg(code).arg(apiCode).arg(output->size())
                 .arg(response.value(QStringLiteral("slotStable")).toBool())
                 .arg(current && SubscriptionController::diagnosticProtocolData(*current, originalKeys))
                 .arg(SubscriptionController::diagnosticProtocolData(prepared, preparedKeys))
@@ -389,7 +450,7 @@ void EndpointHealthController::prepareLocation(const QString &id)
     };
     connect(process, &QProcess::finished, this, finish);
     connect(process, &QProcess::errorOccurred, this, [finish](QProcess::ProcessError error) { if (error == QProcess::FailedToStart) { finish(-1, QProcess::CrashExit); } });
-    QTimer::singleShot(90000, process, [this, process]() {
+    QTimer::singleShot(20000, process, [this, process]() {
         if (m_preparing == process) { process->setProperty("hopDiagnosticTimeout", true); process->kill(); }
     });
     process->start();
@@ -412,7 +473,7 @@ void EndpointHealthController::setTunnelActive(bool active, const QString &locat
         // Сначала завершаем диагностический процесс, затем разрешаем запуск основной VPN-сессии.
         const auto processes = m_awgActive.values();
         for (auto *process : processes) {
-            const auto id = m_active.take(process); m_awgActive.remove(process);
+            const auto id = m_active.take(process); m_awgActive.remove(process); m_awgPeers.remove(process);
             disconnect(process, nullptr, this, nullptr); process->kill(); process->waitForFinished(1000); process->deleteLater();
             m_results[id] = { QStringLiteral("deferred") };
         }
