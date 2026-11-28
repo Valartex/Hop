@@ -355,7 +355,6 @@ PageType {
                 enabled: !root.isControlsDisabled && !root.isTabBarDisabled
                 onClicked: root.openDesktopPage(4, PageEnum.PageSettingsAbout)
             }
-            Label { text: SettingsController.getAppVersion(); color: HopStyle.muted; font.pixelSize: 12; Layout.leftMargin: 10 }
         }
     }
 

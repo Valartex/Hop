@@ -617,12 +617,6 @@ Rectangle {
                                 elide: HopStyle.mobile ? Text.ElideNone : Text.ElideRight
                             }
                             Label {
-                                visible: root.locationsAvailable && !serverRow.marks.excluded && !!serverRow.marks.automaticMember
-                                text: serverRow.marks.allLocations ? qsTr("Автовыбор") : qsTr("Автопул · приоритет %1").arg(serverRow.marks.priority || 0)
-                                color: root.accentColor
-                                font.pixelSize: 11
-                            }
-                            Label {
                                 Layout.fillWidth: true
                                 readonly property string protocolLabel: serverRow.isSubscriptionExpired ? qsTr("Подписка истекла") : serverRow.marks.available === false ? qsTr("Локация недоступна в этой сборке") : serverRow.isSubscriptionExpiringSoon ? qsTr("Подписка скоро истекает") : serverRow.serverDescription
                                 text: HopStyle.mobile && root.healthAvailable && serverRow.health.state !== "unknown" ? [protocolLabel, healthLabel.text].filter(value => value.length).join(" · ") : protocolLabel
@@ -631,6 +625,12 @@ Rectangle {
                                 font.pixelSize: 12
                                 wrapMode: HopStyle.mobile ? Text.Wrap : Text.NoWrap
                                 elide: HopStyle.mobile ? Text.ElideNone : Text.ElideRight
+                            }
+                            Label {
+                                visible: root.locationsAvailable && !serverRow.marks.excluded && !!serverRow.marks.automaticMember
+                                text: serverRow.marks.allLocations ? qsTr("Автовыбор") : qsTr("Автопул · приоритет %1").arg(serverRow.marks.priority || 0)
+                                color: root.accentColor
+                                font.pixelSize: 11
                             }
                         }
 

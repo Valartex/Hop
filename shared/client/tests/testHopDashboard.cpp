@@ -302,6 +302,7 @@ ApplicationWindow {
     HopDashboard {
         anchors.fill: parent
         locationsAvailable: true; subscriptionCount: 2; selectedServerId: "a"
+        locationMarks: ({a:{automaticMember:true,priority:1}, c:{automaticMember:true,priority:2}})
         serviceNames: ({first:"BlancVPN", second:"Amnezia Premium"})
         serverModel: ListModel {
             ListElement { serverId:"a"; name:"Amsterdam"; serverDescription:"VLESS / Reality"; serviceId:"first"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
