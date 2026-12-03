@@ -48,5 +48,6 @@ private:
     QString m_error;
     bool m_connectionActive = false;
     QString m_candidateToken;
+    QString m_checkingServiceId;
 };
 }

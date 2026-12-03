@@ -91,9 +91,11 @@ ApplicationWindow {
     visible: true; width: 1000; height: 720; x: -10000; y: -10000
     HopDashboard {
         anchors.fill: parent; healthAvailable: true; healthBusy: true; locationsAvailable: true
-        serviceNames: ({test:"Demo VPN"}); serviceActions: ({test:{canCheck:true}})
+        serviceNames: ({test:"Demo VPN",other:"Other VPN"})
+        serviceActions: ({test:{canCheck:false,checking:true},other:{canCheck:false,checking:false}})
         serverModel: ListModel {
             ListElement { serverId:"a"; name:"Amsterdam"; serverDescription:"VLESS"; serviceId:"test"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
+            ListElement { serverId:"b"; name:"Berlin"; serverDescription:"VLESS"; serviceId:"other"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
         }
     }
 }
@@ -109,17 +111,41 @@ ApplicationWindow {
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
                 item->mapToScene(QPointF(item->width()/2, item->height()/2)).toPoint());
         };
+        const auto capture = [&](const QString &name) {
+            const auto path = qEnvironmentVariable("HOP_TEST_CAPTURE_DIR");
+            if (!path.isEmpty()) { QVERIFY(window->grabWindow().save(QDir(path).filePath(name + ".png"))); }
+        };
         QTest::qWait(100);
         auto *menu = findVisualItem(window->contentItem(), "hopServiceActions_test"); QVERIFY(menu);
         click(menu);
         auto *cancel = findVisualItem(window->contentItem(), "hopServiceHealthCancel_test"); QVERIFY(cancel);
         QTRY_VERIFY(cancel->isVisible());
+        auto *check = findVisualItem(window->contentItem(), "hopServiceHealth_test"); QVERIFY(check);
+        QVERIFY(!check->isVisible()); QCOMPARE(check->height(), 0.0);
+        const auto actionY = cancel->mapToScene(QPointF()).y();
+        capture("subscription-check-running");
+        QTest::keyClick(window, Qt::Key_Escape); QTRY_VERIFY(!cancel->isVisible());
+        auto *otherMenu = findVisualItem(window->contentItem(), "hopServiceActions_other"); QVERIFY(otherMenu);
+        click(otherMenu);
+        auto *otherCheck = findVisualItem(window->contentItem(), "hopServiceHealth_other"); QVERIFY(otherCheck);
+        auto *otherCancel = findVisualItem(window->contentItem(), "hopServiceHealthCancel_other"); QVERIFY(otherCancel);
+        QTRY_VERIFY(otherCheck->isVisible()); QVERIFY(!otherCheck->isEnabled());
+        QVERIFY(!otherCancel->isVisible()); QCOMPARE(otherCancel->height(), 0.0);
+        capture("subscription-check-other");
+        QTest::keyClick(window, Qt::Key_Escape); QTRY_VERIFY(!otherCheck->isVisible());
+        click(menu); QTRY_VERIFY(cancel->isVisible());
         click(cancel);
         QCOMPARE(stop.size(), 1); QCOMPARE(start.size(), 0);
-        dashboard->setProperty("healthBusy", false); QTest::qWait(30);
+        dashboard->setProperty("healthBusy", false);
+        dashboard->setProperty("serviceActions", QVariantMap{
+            {"test", QVariantMap{{"canCheck",true},{"checking",false}}},
+            {"other", QVariantMap{{"canCheck",true},{"checking",false}}}});
+        QTest::qWait(30);
         click(menu);
-        auto *check = findVisualItem(window->contentItem(), "hopServiceHealth_test"); QVERIFY(check);
         QTRY_VERIFY(check->isVisible() && check->isEnabled());
+        QVERIFY(!cancel->isVisible()); QCOMPARE(cancel->height(), 0.0);
+        QTRY_COMPARE(check->mapToScene(QPointF()).y(), actionY);
+        capture("subscription-check-idle");
         click(check);
         QCOMPARE(stop.size(), 1); QCOMPARE(start.size(), 1);
         QCOMPARE(start.first().first().toString(), QStringLiteral("test"));

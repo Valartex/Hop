@@ -513,7 +513,7 @@ Rectangle {
                                         HopMenuItem {
                                             objectName: "hopServiceHealth_" + serviceSection.section
                                             text: qsTr("Проверить время ответа")
-                                            visible: root.healthAvailable
+                                            visible: root.healthAvailable && serviceSection.actions.checking !== true
                                             height: visible ? implicitHeight : 0
                                             enabled: !root.healthBusy && serviceSection.actions.canCheck === true
                                             ToolTip.visible: hovered
@@ -523,7 +523,7 @@ Rectangle {
                                         HopMenuItem {
                                             objectName: "hopServiceHealthCancel_" + serviceSection.section
                                             text: qsTr("Остановить проверку")
-                                            visible: root.healthBusy
+                                            visible: serviceSection.actions.checking === true
                                             height: visible ? implicitHeight : 0
                                             onTriggered: root.healthCancelRequested()
                                         }

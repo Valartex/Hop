@@ -20,6 +20,7 @@ ConnectionsPageController::ConnectionsPageController(SecureServersRepository *se
     connect(session, &LocationCoordinator::statusesChanged, this, &ConnectionsPageController::changed);
     connect(session, &LocationCoordinator::catalogRefreshChanged, this, &ConnectionsPageController::changed);
     connect(health, &EndpointHealthController::changed, this, [this]() {
+        if (!m_health->isBusy()) { m_checkingServiceId.clear(); }
         // Начавшийся отдельный замер заменяет старое наблюдение отключённого туннеля.
         const auto statuses = m_health->statuses();
         for (auto it = statuses.cbegin(); it != statuses.cend(); ++it) {
@@ -83,6 +84,7 @@ QVariantMap ConnectionsPageController::serviceActions() const
         const auto kind = m_catalog->serviceInfo(it.key()).value("kind").toString();
         result[it.key()] = QVariantMap{{"canRefresh", !m_subscriptions->isBusy() && !m_session->refreshing() && (kind == "http" || kind == "api")},
                                       {"canCheck", canCheckService(it.key())},
+                                      {"checking", m_health->isBusy() && m_checkingServiceId == it.key()},
                                       {"canRemove", !editingLocked()}};
     }
     return result;
@@ -152,6 +154,8 @@ bool ConnectionsPageController::checkServiceLocations(const QString &id)
     if (!canCheckService(id)) { return fail(tr("Проверка времени ответа сейчас недоступна.")); }
     m_error.clear(); emit errorChanged();
     checkLocations(id);
+    m_checkingServiceId = m_health->isBusy() ? id : QString();
+    emit changed();
     return true;
 }
 void ConnectionsPageController::checkLocations(const QString &serviceId)

@@ -225,9 +225,7 @@ PageType {
             HopButton {
                 text: qsTr("Добавить")
                 objectName: "hopSubscriptionAdd"
-                displayText: "+"
                 Accessible.name: text
-                iconOnly: true
                 ToolTip.visible: hovered
                 ToolTip.text: text
                 enabled: (subscriptionLink.text.trim().length > 0 || configurationFile.text.trim().length > 0) && !HttpSubscriptions.busy
