@@ -44,8 +44,6 @@ private:
     ConnectionController *m_connection;
     QString m_error;
     bool m_connectionActive = false;
-    QString m_recoverySource, m_recoveryToken;
-    bool m_recoveryApi = false;
     QString m_candidateToken;
 };
 }

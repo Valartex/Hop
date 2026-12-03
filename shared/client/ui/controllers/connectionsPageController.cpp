@@ -54,23 +54,6 @@ ConnectionsPageController::ConnectionsPageController(SecureServersRepository *se
         });
     });
     connect(subscriptions, &HttpSubscriptionsController::stateChanged, this, &ConnectionsPageController::changed);
-    session->setRefreshBeforeFailover(true);
-    connect(session, &SelectionSession::subscriptionRefreshRequested, this, [this](const QString &id, const QString &token) {
-        const auto info = m_catalog->serviceInfo(id);
-        m_recoveryToken = token;
-        m_recoveryApi = info.value("kind") == "api";
-        m_recoverySource = info.value(m_recoveryApi ? "serverId" : "id").toString();
-        if (m_recoveryApi) { m_session->refreshProfileBeforeRetry(m_recoverySource); }
-        else if (info.value("kind") != "http" || !m_subscriptions->refreshSource(m_recoverySource, false)) {
-            m_session->subscriptionRefreshed(token, false, false);
-        }
-    });
-    connect(subscriptions, &HttpSubscriptionsController::sourceRefreshFinished, this, [this](const QString &id, bool successful) {
-        if (!m_recoveryApi && id == m_recoverySource) { m_session->subscriptionRefreshed(m_recoveryToken, successful); }
-    });
-    connect(session, &LocationCoordinator::catalogRefreshFinished, this, [this](const QString &id, bool successful) {
-        if (m_recoveryApi && id == m_recoverySource) { m_session->subscriptionRefreshed(m_recoveryToken, successful); }
-    });
     connect(session, &LocationCoordinator::serviceOperationFinished, this, [this](const QString &, bool successful, const QString &message) {
         if (!successful) { fail(message); }
         emit changed();

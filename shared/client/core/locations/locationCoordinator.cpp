@@ -202,12 +202,6 @@ void LocationCoordinator::refreshSubscriptions()
     for (const auto &id : m_servers->orderedServerIds()) { refreshSubscription(id); }
 }
 bool LocationCoordinator::unlinkService(const QString &id) { return enqueueServiceOperation(id, QStringLiteral("unlink")); }
-void LocationCoordinator::refreshProfileBeforeRetry(const QString &id)
-{
-    m_forceProfiles.insert(id);
-    refreshCatalog(id);
-}
-
 void LocationCoordinator::drainCatalog()
 {
     if (!hasNetworkForVpn()) { return; }
@@ -261,7 +255,7 @@ void LocationCoordinator::drainCatalog()
             bool valid = code == 0 && status == QProcess::NormalExit && response.value(QStringLiteral("code")).toInt(-1) == 0 && current
                 && QCryptographicHash::hash(QJsonDocument(current->toJson()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256) == fingerprint;
             if (valid) {
-                valid = m_servers->removeServersChecked({ id }); m_forceProfiles.remove(id);
+                valid = m_servers->removeServersChecked({ id });
             }
             const auto message = valid ? tr("Устройство отвязано, подписка удалена из Hop.")
                 : tr("Не удалось подтвердить отвязку устройства и удаление. Подписка сохранена в Hop; повторите операцию.");
@@ -319,7 +313,6 @@ void LocationCoordinator::attempt(const QString &id, const QString &value)
     const auto original = QJsonDocument(api->toJson()).toJson(QJsonDocument::Compact);
     const auto fingerprint = QCryptographicHash::hash(original, QCryptographicHash::Sha256);
     const QJsonObject request { { QStringLiteral("action"), QStringLiteral("prepare") }, { QStringLiteral("server"), api->toJson() },
-        { QStringLiteral("force"), m_forceProfiles.contains(location->serverId) },
         { QStringLiteral("country"), location->apiCountry }, { QStringLiteral("installation"), m_appSettings->getInstallationUuid(true) },
         { QStringLiteral("gateway"), m_appSettings->getGatewayEndpoint() }, { QStringLiteral("strict"), m_appSettings->isStrictKillSwitchEnabled() },
         { QStringLiteral("gatewayState"), QString::fromLatin1(m_appSettings->readGatewayProxyUrls(QStringLiteral("agw_state")).toBase64()) } };
@@ -382,7 +375,6 @@ void LocationCoordinator::attempt(const QString &id, const QString &value)
             transportFailed(value, tr("Сервис вернул неподдерживаемую конфигурацию")); return;
         }
         m_servers->editServer(location.serverId, server, m_servers->serverKind(location.serverId));
-        m_forceProfiles.remove(location.serverId);
         QString target = location.id;
         if (!m_catalog->entry(target)) {
             const auto api = m_servers->apiV2Config(location.serverId);

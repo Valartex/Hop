@@ -15,47 +15,34 @@ class TestSelectionSession : public QObject {
     }
     static hop::SelectionSession::Timing timing() { return { 10000, 10000, 10000, 3, 0 }; }
 private slots:
-    void failedHttpRefreshRetriesSelectedCachedLocationBeforeOtherSubscription()
+    void failedSelectedHttpLocationSwitchesDirectlyToOtherSubscription()
     {
-        for (bool cachedWorks : {true, false}) {
-            SecureQSettings settings("Hop-Cached-Failover", "memory", nullptr, true, false);
-            SecureServersRepository servers(&settings); populate(servers);
-            auto cached = *servers.nativeConfig("b"); cached.subscription = QJsonObject{{"sourceId", "blanc"}};
-            servers.editServer("b", cached.toJson(), serverConfigUtils::ConfigType::Native);
-            amnezia::ApiV2ServerConfig api {};
-            api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
-            api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "awg";
-            api.apiConfig.serverCountryCode = "nl";
-            api.apiConfig.availableCountries = QJsonArray{QJsonObject{{"server_country_code", "nl"}}};
-            servers.addServer("amnezia", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
-            hop::LocationCatalog catalog(&servers, &settings);
-            QVERIFY(catalog.toggleLocation("amnezia|nl")); QVERIFY(catalog.toggleLocation("b"));
-            catalog.setMode(hop::LocationCatalog::Automatic); QVERIFY(catalog.select("b"));
-            hop::SelectionSession session(&catalog, timing(), nullptr); session.setRefreshBeforeFailover(true);
-            QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
-            QSignalSpy refresh(&session, &hop::SelectionSession::subscriptionRefreshRequested);
-            session.start(); QCOMPARE(session.activeId(), QString("b"));
-            session.transportFailed(session.token(), "old tunnel failed");
-            QCOMPARE(refresh.count(), 1); QCOMPARE(session.state(), hop::SelectionSession::Refreshing);
-            session.subscriptionRefreshed(session.token(), false);
-            QCOMPARE(session.state(), hop::SelectionSession::Suspending);
-            QCOMPARE(attempts.count(), 1);
-            session.suspended(session.token(), true);
-            QTRY_COMPARE(attempts.count(), 2); QCOMPARE(session.activeId(), QString("b"));
-            QCOMPARE(refresh.count(), 1);
-            if (cachedWorks) {
-                session.transportConnected(session.token()); session.healthResult(session.token(), true);
-                QCOMPARE(session.state(), hop::SelectionSession::Healthy);
-                QCOMPARE(attempts.count(), 2);
-            } else {
-                session.transportFailed(session.token(), "cached profile also failed");
-                QCOMPARE(session.state(), hop::SelectionSession::Suspending);
-                session.suspended(session.token(), true);
-                QTRY_COMPARE(attempts.count(), 3); QCOMPARE(session.activeId(), QString("amnezia|nl"));
-                QCOMPARE(refresh.count(), 1);
-            }
-            session.stop();
-        }
+        SecureQSettings settings("Hop-Direct-Failover", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        auto cached = *servers.nativeConfig("b"); cached.subscription = QJsonObject{{"sourceId", "blanc"}};
+        servers.editServer("b", cached.toJson(), serverConfigUtils::ConfigType::Native);
+        amnezia::ApiV2ServerConfig api {};
+        api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+        api.apiConfig.serviceType = "external-premium"; api.apiConfig.serviceProtocol = "awg";
+        api.apiConfig.serverCountryCode = "nl";
+        api.apiConfig.availableCountries = QJsonArray{QJsonObject{{"server_country_code", "nl"}}};
+        servers.addServer("amnezia", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        hop::LocationCatalog catalog(&servers, &settings);
+        QVERIFY(catalog.toggleLocation("amnezia|nl")); QVERIFY(catalog.toggleLocation("b"));
+        catalog.setMode(hop::LocationCatalog::Automatic); QVERIFY(catalog.select("b"));
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
+        session.start(); QCOMPARE(session.activeId(), QString("b"));
+        session.transportFailed(session.token(), "old tunnel failed");
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        QCOMPARE(suspends.count(), 1); QCOMPARE(attempts.count(), 1);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2);
+        QCOMPARE(session.activeId(), QString("amnezia|nl"));
+        session.transportConnected(session.token()); session.healthResult(session.token(), true);
+        QCOMPARE(session.state(), hop::SelectionSession::Healthy);
+        session.stop();
     }
 
     void networkChangeDuringInitialAttemptKeepsSelectedPoolLocation()
@@ -309,7 +296,6 @@ private slots:
         hop::SelectionSession session(&catalog, timing(), nullptr); session.setLatencyPolicy(30, 200);
         QSignalSpy requests(&session, &hop::SelectionSession::candidateChecksRequested);
         QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
-        QSignalSpy refresh(&session, &hop::SelectionSession::subscriptionRefreshRequested);
         session.start(); QCOMPARE(requests.count(), 1); QCOMPARE(attempts.count(), 0);
         session.candidatesMeasured(session.token(), {{"a", QVariantMap{{"state", "reachable"}, {"latencyMs", 201}}},
                                                     {"b", QVariantMap{{"state", "reachable"}, {"latencyMs", 200}}}});
@@ -351,101 +337,84 @@ private slots:
         session.stop();
         hop::LocationCatalog restored(&servers, &settings); QCOMPARE(restored.mode(), int(hop::LocationCatalog::AllFastest));
     }
-    void latencyWindowResetsAtThresholdAndRefreshPrecedesCleanup()
+    void latencyWindowResetsAtThresholdAndSwitchesAfterCleanup()
     {
         SecureQSettings settings("Hop-Latency-Window", "memory", nullptr, true, false);
         SecureServersRepository servers(&settings); populate(servers);
         hop::LocationCatalog catalog(&servers, &settings);
         catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(hop::LocationCatalog::Automatic);
         hop::SelectionSession session(&catalog, timing(), nullptr);
-        session.setLatencyPolicy(80, 200); session.setRefreshBeforeFailover(true);
+        session.setLatencyPolicy(80, 200);
         QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
-        QSignalSpy refresh(&session, &hop::SelectionSession::subscriptionRefreshRequested);
         QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
         session.start(); session.transportConnected(session.token());
         const auto first = session.token();
         session.healthResult(first, true, true, true, 201);
         QTest::qWait(90);
         session.healthResult(first, true, true, true, 200);
-        QCOMPARE(refresh.count(), 0);
+        QCOMPARE(session.state(), hop::SelectionSession::Healthy);
         session.healthResult(first, true, true, true, 300);
-        QCOMPARE(refresh.count(), 0);
+        QCOMPARE(suspends.count(), 0);
         QTest::qWait(90);
         session.healthResult(first, true, true, true, 300);
-        QCOMPARE(session.state(), hop::SelectionSession::Refreshing);
-        QCOMPARE(refresh.count(), 1); QCOMPARE(suspends.count(), 0);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        QCOMPARE(suspends.count(), 1); QCOMPARE(attempts.count(), 1);
         session.healthResult(first, true, true, true, 10);
-        QCOMPARE(session.state(), hop::SelectionSession::Refreshing);
-        session.subscriptionRefreshed(first, true);
-        QCOMPARE(suspends.count(), 1);
-        session.suspended(session.token(), true);
-        QTRY_COMPARE(attempts.count(), 2);
-        QCOMPARE(session.activeId(), QStringLiteral("a"));
-        session.transportConnected(session.token());
-        session.healthResult(session.token(), false);
-        QTest::qWait(90); session.healthResult(session.token(), false);
-        session.healthResult(session.token(), false);
-        QCOMPARE(refresh.count(), 1);
         QCOMPARE(session.state(), hop::SelectionSession::Suspending);
         session.suspended(session.token(), true);
-        QTRY_COMPARE(attempts.count(), 3);
+        QTRY_COMPARE(attempts.count(), 2);
         QCOMPARE(session.activeId(), QStringLiteral("b"));
-        session.stop(); session.subscriptionRefreshed(first, true);
+        session.stop();
+        session.healthResult(first, true, true, true, 10);
         QCOMPARE(session.state(), hop::SelectionSession::Stopped);
     }
-    void refreshFailureContinuesPoolAndOfflineResetsLatencyWindow()
+
+    void offlineResetsLatencyWindowAndCleanupFailureBlocksNextAttempt()
     {
-        SecureQSettings settings("Hop-Refresh-Failure", "memory", nullptr, true, false);
+        SecureQSettings settings("Hop-Offline-Failover", "memory", nullptr, true, false);
         SecureServersRepository servers(&settings); populate(servers);
         hop::LocationCatalog catalog(&servers, &settings);
         catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(hop::LocationCatalog::Automatic);
         hop::SelectionSession session(&catalog, timing(), nullptr);
-        session.setLatencyPolicy(50, 200); session.setRefreshBeforeFailover(true);
+        session.setLatencyPolicy(50, 200);
         QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
-        QSignalSpy refresh(&session, &hop::SelectionSession::subscriptionRefreshRequested);
+        QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
         session.start(); session.transportConnected(session.token());
         session.healthResult(session.token(), true, true, true, 100);
         session.healthResult(session.token(), false); QTest::qWait(60);
         session.healthResult(session.token(), false, false);
         session.healthResult(session.token(), false);
-        QCOMPARE(refresh.count(), 0);
+        QCOMPARE(suspends.count(), 0);
         QTest::qWait(60); session.healthResult(session.token(), false);
-        QCOMPARE(refresh.count(), 1);
-        session.subscriptionRefreshed(session.token(), false);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        QCOMPARE(suspends.count(), 1);
         session.suspended(session.token(), false);
-        QCOMPARE(refresh.count(), 1);
+        QTest::qWait(20); QCOMPARE(attempts.count(), 1);
         session.suspended(session.token(), true);
-        QCOMPARE(session.state(), hop::SelectionSession::Refreshing);
-        QCOMPARE(refresh.count(), 2);
-        session.subscriptionRefreshed(session.token(), false);
         QTRY_COMPARE(attempts.count(), 2);
         QCOMPARE(session.activeId(), QStringLiteral("b"));
         session.stop();
     }
-    void detachedRefreshSuccessRetriesCurrentWithoutSecondCleanup()
+
+    void exhaustedPoolBacksOffAndRetriesWithoutExtraCurrentAttempt()
     {
-        SecureQSettings settings("Hop-Detached-Refresh", "memory", nullptr, true, false);
+        SecureQSettings settings("Hop-Exhausted-Failover", "memory", nullptr, true, false);
         SecureServersRepository servers(&settings); populate(servers);
         hop::LocationCatalog catalog(&servers, &settings);
         catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(hop::LocationCatalog::Automatic);
-        hop::SelectionSession session(&catalog, timing(), nullptr); session.setRefreshBeforeFailover(true);
+        auto clock = timing(); clock.retryMs = 200;
+        hop::SelectionSession session(&catalog, clock, nullptr);
         QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
-        QSignalSpy refresh(&session, &hop::SelectionSession::subscriptionRefreshRequested);
-        QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
-        session.start(); session.transportConnected(session.token()); session.healthResult(session.token(), true);
-        for (int index = 0; index < 3; ++index) { session.healthResult(session.token(), false); }
-        const auto initial = session.token();
-        session.subscriptionRefreshed(initial, false);
-        QCOMPARE(suspends.count(), 1);
-        session.suspended(session.token(), true);
-        QCOMPARE(refresh.count(), 2); QCOMPARE(session.state(), hop::SelectionSession::Refreshing);
-        session.subscriptionRefreshed(initial, true);
-        QCOMPARE(session.state(), hop::SelectionSession::Refreshing);
-        session.subscriptionRefreshed(session.token(), true);
-        QTRY_COMPARE(attempts.count(), 2); QCOMPARE(session.activeId(), QStringLiteral("a"));
-        QCOMPARE(suspends.count(), 1);
+        session.start(); QCOMPARE(session.activeId(), QStringLiteral("a"));
+        session.transportFailed(session.token(), "no answer"); session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2); QCOMPARE(session.activeId(), QStringLiteral("b"));
+        session.transportFailed(session.token(), "no answer"); session.suspended(session.token(), true);
+        QTRY_COMPARE(session.state(), hop::SelectionSession::Backoff);
+        QCOMPARE(attempts.count(), 2);
+        QTRY_COMPARE(attempts.count(), 3); QCOMPARE(session.activeId(), QStringLiteral("a"));
         session.stop();
     }
+
     void failureSwitchesOnlyAfterCleanupAndIgnoresOldResults()
     {
         SecureQSettings settings("Hop-Selection-" + QUuid::createUuid().toString(), "memory", nullptr, true, false);

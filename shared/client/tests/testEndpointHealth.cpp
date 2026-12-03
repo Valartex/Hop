@@ -292,6 +292,61 @@ private slots:
         QCOMPARE(changed.count(), 0);
     }
 
+    void failoverDoesNotRefreshHttpOrApiSubscriptions()
+    {
+        SecureQSettings settings("Hop-Failover-No-Refresh", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); SecureAppSettingsRepository app(&settings);
+        ImportController importer(&servers, &app);
+        QVERIFY(servers.applyNativeSubscriptionSnapshot("test", {{"a", config(importer, true)}}));
+        auto native = *servers.nativeConfig("a");
+        native.subscription.insert("sourceUrl", "https://subscriptions.invalid/test");
+        servers.editServer("a", native.toJson(), serverConfigUtils::ConfigType::Native);
+        amnezia::ApiV2ServerConfig api {};
+        api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+        api.defaultContainer = native.defaultContainer; api.containers = native.containers;
+        api.apiConfig.serverCountryCode = "nl"; api.apiConfig.serviceType = "external-premium";
+        api.apiConfig.serviceProtocol = "vless";
+        api.apiConfig.availableCountries = QJsonArray{QJsonObject{{"server_country_code", "nl"}}};
+        servers.addServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
+        VpnConnection vpn(nullptr, nullptr); ConnectionController connection(&servers, &app, &vpn);
+        hop::HttpSubscriptionsController http(&servers, &importer, &connection, nullptr, "hop-missing-test-helper.exe");
+        QCOMPARE(http.sourceCount(), 1);
+        hop::LocationCatalog catalog(&servers, &settings);
+        hop::LocationCoordinator session(&catalog, &servers, &app, &connection, &vpn, nullptr, "hop-missing-test-helper.exe", helper());
+        hop::EndpointHealthController health(&servers, nullptr, helper());
+        hop::ConnectionsPageController actions(&servers, &http, &catalog, &session, &health, &connection);
+        hop::RefreshPreferences preferences(&settings, &http, &session, &health);
+        preferences.setSubscriptionMinutes(0);
+        // Исполнители отключены: проверяем реальные связи контроллеров без изменения системной сети.
+        QObject::disconnect(&session, &hop::SelectionSession::attemptRequested, &session, nullptr);
+        QObject::disconnect(&session, &hop::SelectionSession::healthRequested, &session, nullptr);
+        QObject::disconnect(&session, &hop::SelectionSession::disconnectRequested, &session, nullptr);
+        QObject::disconnect(&session, &hop::SelectionSession::suspendRequested, &session, nullptr);
+        QVERIFY(catalog.toggleLocation("a")); QVERIFY(catalog.toggleLocation("api|nl"));
+        catalog.setMode(hop::LocationCatalog::Automatic); QVERIFY(catalog.select("a"));
+        QSignalSpy edits(&servers, &SecureServersRepository::serverEdited);
+        QSignalSpy httpUpdates(&http, &hop::HttpSubscriptionsController::sourceRefreshFinished);
+        QSignalSpy apiUpdates(&session, &hop::LocationCoordinator::catalogRefreshFinished);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        session.start(); QCOMPARE(session.activeId(), QString("a"));
+        session.transportConnected(session.token()); session.healthResult(session.token(), true, true, true, 100);
+        session.setLatencyPolicy(1, 200);
+        session.healthResult(session.token(), false); QTest::qWait(5); session.healthResult(session.token(), false);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        QVERIFY(!http.isBusy()); QVERIFY(!session.refreshing());
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2); QCOMPARE(session.activeId(), QString("api|nl"));
+        session.transportFailed(session.token(), "unavailable");
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(session.state(), hop::SelectionSession::Backoff);
+        QCOMPARE(attempts.count(), 2); QCOMPARE(edits.count(), 0);
+        QCOMPARE(httpUpdates.count(), 0); QCOMPARE(apiUpdates.count(), 0);
+        QVERIFY(!http.isBusy()); QVERIFY(!session.refreshing());
+        QVERIFY(!servers.apiV2Config("api")->apiConfig.profileRefreshRequired);
+        session.stop();
+    }
+
     void collectionToggleDoesNotDisableScheduledStatusChecks()
     {
         SecureQSettings settings("Hop-Latency-Statistics", "memory", nullptr, true, false);

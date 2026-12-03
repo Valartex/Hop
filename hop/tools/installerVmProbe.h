@@ -261,9 +261,8 @@ inline bool launchInstalledGuiAsOrdinaryUser(const QString &path, QTextStream &o
                 && data.value("disconnected").toBool() && data.value("qmlWarnings").toInt(-1) == 0;
         }
         if (idleMode == QStringLiteral("monitoring")) {
-            return code == 0 && data.value("refreshBeforeFailoverHeldConnection").toBool()
-                && data.value("refreshBeforeFailoverRecovered").toBool() && data.value("refreshDetachedGuardHeld").toBool()
-                && data.value("refreshFinishedSuccessfully").toBool() && data.value("refreshRetryStarted").toBool()
+            return code == 0 && data.value("failoverWithoutSubscriptionRefresh").toBool()
+                && data.value("failoverGuardHeld").toBool()
                 && data.value("vpnBeforeEdit").toBool() && data.value("directBeforeEdit").toBool()
                 && data.value("disconnectButton").toBool() && data.value("protectionUiCleared").toBool()
                 && data.value("disconnected").toBool() && data.value("qmlWarnings").toInt(-1) == 0;

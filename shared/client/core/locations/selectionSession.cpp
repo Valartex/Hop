@@ -31,13 +31,12 @@ SelectionSession::SelectionSession(LocationCatalog *catalog, Timing timing, QObj
     });
     connect(&m_attemptTimer, &QTimer::timeout, this, [this]() {
         if (m_state == Selecting) { candidatesMeasured(token(), {}); }
-        else if (m_state == Refreshing) { subscriptionRefreshed(token(), false); }
         else if (m_running) { failed(tr("Истекло время подключения")); }
     });
     connect(&m_retryTimer, &QTimer::timeout, this, [this]() {
         if (!m_running) { return; }
         if (m_state == Suspending) { emit suspendRequested(token()); }
-        else if (m_state == Backoff) { m_attempted.clear(); m_refreshedServices.clear(); beginNext(); }
+        else if (m_state == Backoff) { m_attempted.clear(); beginNext(); }
     });
 }
 void SelectionSession::setState(State state, const QString &message)
@@ -62,8 +61,7 @@ void SelectionSession::start()
     m_active.clear();
     m_startupTimer.start(m_timing.startupMs);
     m_attempted.clear();
-    m_refreshedServices.clear(); m_badLatency.invalidate();
-    m_refreshDetachPending = false; m_refreshDetached = false;
+    m_badLatency.invalidate();
     m_retryRound = 0;
     // Ручной выбор задаёт первую попытку в пуле, не меняя его порядок и исключения.
     m_preferred = m_catalog->mode() == LocationCatalog::Automatic ? m_catalog->selectedId() : QString();
@@ -73,8 +71,7 @@ void SelectionSession::start()
 void SelectionSession::stop()
 {
     m_running = false;
-    m_refreshedServices.clear(); m_badLatency.invalidate();
-    m_refreshDetachPending = false; m_refreshDetached = false;
+    m_badLatency.invalidate();
     ++m_generation;
     m_healthTimer.stop(); m_attemptTimer.stop(); m_retryTimer.stop();
     m_attempted.clear();
@@ -179,7 +176,6 @@ void SelectionSession::openNext()
     m_attempted.insert(next);
     m_failures = 0;
     m_badLatency.invalidate();
-    m_refreshDetachPending = false; m_refreshDetached = false;
     ++m_generation;
     m_attemptTimer.start(m_timing.attemptMs);
     setState(Preparing, tr("Подключение к %1").arg(m_catalog->entry(next)->name));
@@ -199,7 +195,7 @@ void SelectionSession::setNetworkOnline(bool online)
 void SelectionSession::networkChanged()
 {
     const auto preferred = m_catalog->mode() == LocationCatalog::Automatic
-        && (m_state == Preparing || m_state == Verifying || m_state == Refreshing) ? m_active : QString();
+        && (m_state == Preparing || m_state == Verifying) ? m_active : QString();
     m_badLatency.invalidate(); m_attempted.clear(); m_lastHealthy.clear(); m_preferred = preferred;
     if (m_catalog->restrictedMode() == 2) { m_restrictedPhase = false; }
     if (!m_running || m_state == Suspending) { return; }
@@ -242,7 +238,7 @@ void SelectionSession::retarget(const QString &value, const QString &id)
 }
 void SelectionSession::transportFailed(const QString &value, const QString &reason)
 {
-    if (!m_running || value != token() || m_state == Suspending || m_state == Backoff || m_state == Refreshing) { return; }
+    if (!m_running || value != token() || m_state == Suspending || m_state == Backoff) { return; }
     failed(reason);
 }
 void SelectionSession::armHealth() { if (m_running) { m_healthTimer.start(m_timing.healthMs); } }
@@ -262,9 +258,7 @@ void SelectionSession::healthResult(const QString &value, bool healthy, bool onl
         return;
     }
     if (m_state == Verifying && m_catalog->allLocations() && (!healthy || latencyMs < 0 || latencyMs > m_latencyThresholdMs)) {
-        m_skipRefresh = true;
         failed(tr("Время ответа локации не соответствует порогу"));
-        m_skipRefresh = false;
         return;
     }
     // Созданный интерфейс AWG ещё не подтверждает обмен с удалённым сервером.
@@ -288,7 +282,7 @@ void SelectionSession::healthResult(const QString &value, bool healthy, bool onl
             failed(tr("Локация исключена из автопула")); return;
         }
         m_failures = 0; m_retryRound = 0; m_attempted.clear(); m_attemptTimer.stop();
-        m_badLatency.invalidate(); m_refreshedServices.clear();
+        m_badLatency.invalidate();
         m_lastHealthy = m_active;
         emit locationHealth(m_active, QStringLiteral("reachable"));
         setState(Healthy, {});
@@ -302,16 +296,6 @@ void SelectionSession::healthResult(const QString &value, bool healthy, bool onl
 void SelectionSession::failed(const QString &reason)
 {
     m_attemptTimer.stop(); m_healthTimer.stop();
-    const auto entry = m_catalog->entry(m_active);
-    if (!m_skipRefresh && m_running && m_networkOnline && m_refreshBeforeFailover && m_catalog->automatic()
-        && entry && !m_refreshedServices.contains(entry->serviceId)) {
-        m_refreshedServices.insert(entry->serviceId);
-        m_failureReason = reason;
-        setState(Refreshing, tr("Проверка обновления подписки перед переключением…"));
-        m_attemptTimer.start(95000);
-        emit subscriptionRefreshRequested(m_active, token());
-        return;
-    }
     m_attempted.insert(m_active);
     if (!m_networkOnline) { m_attempted.remove(m_active); m_preferred = m_active; }
     emit locationHealth(m_active, QStringLiteral("unreachable"));
@@ -323,45 +307,11 @@ void SelectionSession::stopWithFailure(const QString &reason)
 {
     m_running = false;
     m_startupTimer.stop(); m_attemptTimer.stop(); m_healthTimer.stop(); m_retryTimer.stop();
-    m_refreshDetachPending = false; m_refreshDetached = false;
     m_badLatency.invalidate();
     ++m_generation;
     setState(Stopped, reason);
     // Ошибка не является ручным отключением: исполнитель сначала подтверждает очистку с сохранением защиты.
     emit suspendRequested(token());
-}
-void SelectionSession::subscriptionRefreshed(const QString &value, bool successful, bool allowDetachedRetry)
-{
-    if (!m_running || value != token() || m_state != Refreshing) { return; }
-    m_attemptTimer.stop();
-    const auto entry = m_catalog->entry(m_active);
-    const bool cachedRetry = !successful && entry && entry->enabled
-        && m_catalog->serviceInfo(m_active).value("kind") == QStringLiteral("http");
-    qInfo() << "Hop subscription refresh result" << "successful" << successful << "cachedRetry" << cachedRetry
-        << "detached" << m_refreshDetached;
-    if (!successful && !cachedRetry && !m_refreshDetached && allowDetachedRetry && m_networkOnline) {
-        m_refreshDetachPending = true;
-        ++m_generation;
-        setState(Suspending, tr("Повтор обновления без сбойного туннеля; защита сохраняется"));
-        emit suspendRequested(token());
-        return;
-    }
-    if (m_refreshDetached) {
-        m_refreshDetached = false;
-        if ((successful || cachedRetry) && entry && entry->enabled) { m_preferred = m_active; m_attempted.remove(m_active); }
-        else { m_attempted.insert(m_active); emit locationHealth(m_active, QStringLiteral("unreachable")); }
-        setState(Suspending, successful ? tr("Подписка обновлена; подключение")
-            : cachedRetry ? tr("Обновление подписки не удалось; подключение с сохранёнными параметрами") : m_failureReason);
-        suspended(token(), true);
-        return;
-    }
-    if ((successful || cachedRetry) && entry && entry->enabled) {
-        m_preferred = m_active; m_attempted.remove(m_active);
-        ++m_generation;
-        setState(Suspending, successful ? tr("Подписка обновлена; повторное подключение к текущей локации")
-            : tr("Обновление подписки не удалось; подключение с сохранёнными параметрами"));
-        emit suspendRequested(token());
-    } else { failed(m_failureReason); }
 }
 void SelectionSession::suspended(const QString &value, bool cleaned)
 {
@@ -377,13 +327,6 @@ void SelectionSession::suspended(const QString &value, bool cleaned)
     }
     if (!m_running || value != token() || m_state != Suspending) { return; }
     if (!cleaned) { setState(Suspending, tr("Ожидание очистки туннеля; защита сохраняется")); m_retryTimer.start(2000); return; }
-    if (m_refreshDetachPending) {
-        m_refreshDetachPending = false; m_refreshDetached = true;
-        setState(Refreshing, tr("Повторное обновление подписки; VPN-трафик заблокирован"));
-        m_attemptTimer.start(95000);
-        emit subscriptionRefreshRequested(m_active, token());
-        return;
-    }
     // Продолжаем после ACK, чтобы сигналы старого протокола не попали в новую попытку.
     QTimer::singleShot(m_timing.switchMs, this, [this, value]() { if (m_running && value == token() && m_state == Suspending) { beginNext(); } });
 }

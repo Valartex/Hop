@@ -629,39 +629,27 @@ inline int runUiVpnTest(CoreController *core, QQmlApplicationEngine *engine, con
             if (!member) { catalog->toggleLocation(active); }
             catalog->setMode(LocationCatalog::Automatic);
             const auto token = session->token();
-            bool refreshed = false, earlySuspend = false, detachedGuardHeld = true;
-            int refreshRequests = 0;
-            const auto requestObserver = QObject::connect(session, &SelectionSession::subscriptionRefreshRequested, core,
-                [&](const QString &, const QString &) {
-                    if (++refreshRequests > 1) { detachedGuardHeld &= !connection->isConnected() && guardCount() > 0; }
-                });
+            int refreshes = 0;
+            bool guardHeld = true;
             const auto refreshObserver = QObject::connect(subscriptions, &HttpSubscriptionsController::sourceRefreshFinished, core,
-                [&](const QString &id, bool successful) { if (id == sourceId) { refreshed = successful; } });
-            const auto suspendObserver = QObject::connect(session, &SelectionSession::suspendRequested, core, [&](const QString &) {
-                const auto state = subscriptions->sourceStatuses().value(sourceId).toMap().value("state").toString();
-                earlySuspend |= state != QStringLiteral("ready") && state != QStringLiteral("error");
-            });
-            const auto removeObservers = qScopeGuard([&]() { QObject::disconnect(refreshObserver); QObject::disconnect(suspendObserver); QObject::disconnect(requestObserver); });
-            // Синтетический сигнал деградации; загрузка подписки и повторное подключение настоящие.
+                [&](const QString &id, bool) { if (id == sourceId) { ++refreshes; } });
+            const auto suspendObserver = QObject::connect(session, &SelectionSession::suspendRequested, core,
+                [&](const QString &) { guardHeld &= guardCount() > 0; });
+            const auto removeObservers = qScopeGuard([&]() { QObject::disconnect(refreshObserver); QObject::disconnect(suspendObserver); });
+            // Синтетическая деградация; остановка и повторное подключение настоящие.
             session->setLatencyPolicy(1, 1);
             session->healthResult(token, true, true, true, 2);
             QElapsedTimer delay; delay.start(); wait([&]() { return delay.elapsed() >= 2; }, 100);
             session->healthResult(token, true, true, true, 2);
-            const bool held = session->state() == SelectionSession::Refreshing && session->token() == token
-                && connection->isConnected() && guardCount() > 0;
-            result.insert("refreshBeforeFailoverHeldConnection", held);
+            const bool switching = session->token() != token && guardCount() > 0;
             session->setLatencyPolicy(60000, 1500);
-            const bool recovered = held && wait([&]() { return refreshed && session->token() != token
-                && session->state() == SelectionSession::Healthy && connection->isConnected(); }, 55000);
-            result.insert("refreshBeforeFailoverRecovered", recovered && !earlySuspend);
-            result.insert("refreshSourceStatus", QJsonObject::fromVariantMap(subscriptions->sourceStatuses().value(sourceId).toMap()));
-            result.insert("refreshFinishedSuccessfully", refreshed);
-            result.insert("refreshRetryStarted", session->token() != token);
-            result.insert("refreshRequests", refreshRequests);
-            result.insert("refreshDetachedGuardHeld", detachedGuardHeld);
+            const bool recovered = switching && wait([&]() {
+                return session->state() == SelectionSession::Healthy && connection->isConnected(); }, 55000);
+            result.insert("failoverWithoutSubscriptionRefresh", recovered && refreshes == 0);
+            result.insert("failoverGuardHeld", guardHeld);
             catalog->setMode(LocationCatalog::Manual);
             if (!member) { catalog->toggleLocation(active); }
-            if (!recovered || earlySuspend || !detachedGuardHeld) { return 3; }
+            if (!recovered || refreshes != 0 || !guardHeld) { return 3; }
         }
         if (!measureIdle(QStringLiteral("connected")) || !connection->isConnected()) { return 3; }
         if (networkTest) {

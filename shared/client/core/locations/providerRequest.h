@@ -48,8 +48,7 @@ inline QJsonObject executeProviderRequest(const QJsonObject &request)
         const auto original = servers.apiV2Config(id);
         const auto country = request.value(QStringLiteral("country")).toString();
         const auto selected = country.isEmpty() ? original->apiConfig.serverCountryCode : country;
-        error = request.value(QStringLiteral("force")).toBool()
-            || selected != original->apiConfig.serverCountryCode
+        error = selected != original->apiConfig.serverCountryCode
             ? subscription.updateServiceFromGateway(id, selected, true, &captcha)
             : subscription.validateAndUpdateConfig(id, original->hasContainers(), &captcha);
     }

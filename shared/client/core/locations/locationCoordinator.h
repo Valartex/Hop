@@ -32,7 +32,6 @@ public:
     void refreshSubscription(const QString &serviceId);
     void refreshSubscriptions();
     bool unlinkService(const QString &serviceId);
-    void refreshProfileBeforeRetry(const QString &serviceId);
     Q_INVOKABLE bool checkCurrentLocation(const QString &id);
     void forgetInactiveHealth(const QString &id);
     QVariantMap catalogStatuses() const { return m_catalogStatuses; }
@@ -67,7 +66,6 @@ private:
     QStringList m_catalogQueue;
     QString m_catalogCurrent;
     QHash<QString, QString> m_serviceActions;
-    QSet<QString> m_forceProfiles;
     QString m_reportedPreparationError;
     QTimer m_catalogTimer;
     QTimer m_statusTimer;
