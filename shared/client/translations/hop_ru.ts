@@ -337,6 +337,14 @@
             <source>Остановить проверку времени ответа локаций</source>
             <translation>Остановить проверку времени ответа локаций</translation>
         </message>
+        <message>
+            <source>Проверить время ответа всех локаций подписки</source>
+            <translation>Проверить время ответа всех локаций подписки</translation>
+        </message>
+        <message>
+            <source>Остановить проверку</source>
+            <translation>Остановить проверку</translation>
+        </message>
     </context>
     <context>
         <name>HopDialog</name>
@@ -1536,6 +1544,10 @@
         <message>
             <source>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</source>
             <translation>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</translation>
+        </message>
+        <message>
+            <source>Проверка времени ответа сейчас недоступна.</source>
+            <translation>Проверка времени ответа сейчас недоступна.</translation>
         </message>
     </context>
     <context>

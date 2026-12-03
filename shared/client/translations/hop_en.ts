@@ -337,6 +337,14 @@ or a server configuration</translation>
             <source>Остановить проверку времени ответа локаций</source>
             <translation>Stop checking location response times</translation>
         </message>
+        <message>
+            <source>Проверить время ответа всех локаций подписки</source>
+            <translation>Check response time for all locations in this subscription</translation>
+        </message>
+        <message>
+            <source>Остановить проверку</source>
+            <translation>Stop checking</translation>
+        </message>
     </context>
     <context>
         <name>HopDialog</name>
@@ -1536,6 +1544,10 @@ Run a check or enable status updates in settings.</translation>
         <message>
             <source>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</source>
             <translation>A separate check using the active tunnel key and server may interrupt the connection. The active location is checked through the existing connection.</translation>
+        </message>
+        <message>
+            <source>Проверка времени ответа сейчас недоступна.</source>
+            <translation>Response time checks are currently unavailable.</translation>
         </message>
     </context>
     <context>

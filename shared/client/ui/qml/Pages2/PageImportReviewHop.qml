@@ -34,6 +34,11 @@ PageType {
             spacing: 8
             HopButton {
                 text: qsTr("Добавить")
+                displayText: "+"
+                Accessible.name: text
+                iconOnly: true
+                ToolTip.visible: hovered
+                ToolTip.text: text
                 emphasized: true
                 onClicked: {
                     if (convertWireGuard.visible && convertWireGuard.checked) ImportController.processNativeWireGuardConfig()

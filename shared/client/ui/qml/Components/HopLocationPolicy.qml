@@ -140,14 +140,15 @@ ColumnLayout {
         HopButton {
             objectName: "hopTogglePoolCountry"
             Layout.alignment: Qt.AlignBottom
-            Layout.preferredWidth: HopStyle.mobile ? -1 : 200
-            Layout.fillWidth: root.width < 400
             Layout.minimumWidth: 0
             text: root.countryInPool ? qsTr("Убрать страну из пула") : qsTr("Добавить страну в пул")
+            displayText: root.countryInPool ? "×" : "+"
+            Accessible.name: text
+            iconOnly: true
             enabled: country.count > 0
             onClicked: root.catalog.toggleCountry(country.currentValue)
             ToolTip.visible: hovered
-            ToolTip.text: qsTr("Страна в пуле включает её доступные локации из всех подписок. Отдельно добавленные локации сохраняются при удалении страны.")
+            ToolTip.text: text
         }
     }
     Item {

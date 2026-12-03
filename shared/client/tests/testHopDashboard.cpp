@@ -89,22 +89,40 @@ import QtQuick.Controls
 import "qrc:/ui/qml/Components"
 ApplicationWindow {
     visible: true; width: 1000; height: 720; x: -10000; y: -10000
-    HopDashboard { anchors.fill: parent; serverModel: null; healthAvailable: true; healthBusy: true; locationsAvailable: true }
+    HopDashboard {
+        anchors.fill: parent; healthAvailable: true; healthBusy: true; locationsAvailable: true
+        serviceNames: ({test:"Demo VPN"}); serviceActions: ({test:{canCheck:true}})
+        serverModel: ListModel {
+            ListElement { serverId:"a"; name:"Amsterdam"; serverDescription:"VLESS"; serviceId:"test"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
+        }
+    }
 }
 )");
         QVERIFY(!engine.rootObjects().isEmpty());
         const auto cleanup = qScopeGuard([&engine] { qDeleteAll(engine.rootObjects()); });
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
         auto *dashboard = findVisualItem(window->contentItem(), "hopDashboard"); QVERIFY(dashboard);
-        auto *button = findVisualItem(window->contentItem(), "hopHealthButton"); QVERIFY(button);
-        QSignalSpy start(dashboard, SIGNAL(healthRequested()));
+        QVERIFY(!findVisualItem(window->contentItem(), "hopHealthButton"));
+        QSignalSpy start(dashboard, SIGNAL(serviceHealthRequested(QString)));
         QSignalSpy stop(dashboard, SIGNAL(healthCancelRequested()));
-        QTest::qWait(100); QVERIFY(button->isEnabled());
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(QPointF(button->width()/2, button->height()/2)).toPoint());
+        const auto click = [&](QQuickItem *item) {
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier,
+                item->mapToScene(QPointF(item->width()/2, item->height()/2)).toPoint());
+        };
+        QTest::qWait(100);
+        auto *menu = findVisualItem(window->contentItem(), "hopServiceActions_test"); QVERIFY(menu);
+        click(menu);
+        auto *cancel = findVisualItem(window->contentItem(), "hopServiceHealthCancel_test"); QVERIFY(cancel);
+        QTRY_VERIFY(cancel->isVisible());
+        click(cancel);
         QCOMPARE(stop.size(), 1); QCOMPARE(start.size(), 0);
         dashboard->setProperty("healthBusy", false); QTest::qWait(30);
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, button->mapToScene(QPointF(button->width()/2, button->height()/2)).toPoint());
+        click(menu);
+        auto *check = findVisualItem(window->contentItem(), "hopServiceHealth_test"); QVERIFY(check);
+        QTRY_VERIFY(check->isVisible() && check->isEnabled());
+        click(check);
         QCOMPARE(stop.size(), 1); QCOMPARE(start.size(), 1);
+        QCOMPARE(start.first().first().toString(), QStringLiteral("test"));
     }
 
     void widePolicyKeepsLatencyFieldsTogether()
@@ -337,7 +355,8 @@ ApplicationWindow {
         locationsAvailable: true; subscriptionCount: 2; selectedServerId: "a"
         locationMarks: ({a:{automaticMember:true,priority:1}, c:{automaticMember:true,priority:2}})
         serviceNames: ({first:"BlancVPN", second:"Amnezia Premium"})
-        serviceActions: ({first:{canRefresh:true,canRemove:true},second:{canRefresh:true,canRemove:true}})
+        healthAvailable: true
+        serviceActions: ({first:{canRefresh:true,canRemove:true,canCheck:true},second:{canRefresh:true,canRemove:true,canCheck:true}})
         serverModel: ListModel {
             ListElement { serverId:"a"; name:"Amsterdam"; serverDescription:"VLESS / Reality"; serviceId:"first"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
             ListElement { serverId:"b"; name:"Rotterdam"; serverDescription:"VLESS"; serviceId:"first"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
@@ -374,6 +393,7 @@ ApplicationWindow {
             click(actions);
             QTRY_VERIFY(visual("hopServiceRefresh_" + service) && visual("hopServiceRefresh_" + service)->isVisible());
             auto *refreshItem = visual("hopServiceRefresh_" + service);
+            auto *checkItem = visual("hopServiceHealth_" + service); QVERIFY(checkItem && checkItem->isEnabled());
             auto *removeItem = visual("hopServiceRemove_" + service); QVERIFY(removeItem);
             QVERIFY(!visual("hopServiceReload_" + service));
             QTRY_VERIFY(qAbs(removeItem->mapToScene(QPointF()).y()

@@ -337,6 +337,14 @@
             <source>Остановить проверку времени ответа локаций</source>
             <translation>停止检测节点响应时间</translation>
         </message>
+        <message>
+            <source>Проверить время ответа всех локаций подписки</source>
+            <translation>检查此订阅所有位置的响应时间</translation>
+        </message>
+        <message>
+            <source>Остановить проверку</source>
+            <translation>停止检查</translation>
+        </message>
     </context>
     <context>
         <name>HopDialog</name>
@@ -1536,6 +1544,10 @@
         <message>
             <source>Отдельный замер с ключом и сервером текущего туннеля может прервать соединение. Активная локация проверяется через само подключение.</source>
             <translation>使用当前隧道密钥和服务器进行单独检测可能中断连接。当前节点通过现有连接进行检测。</translation>
+        </message>
+        <message>
+            <source>Проверка времени ответа сейчас недоступна.</source>
+            <translation>当前无法检查响应时间。</translation>
         </message>
     </context>
     <context>

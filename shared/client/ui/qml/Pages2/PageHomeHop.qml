@@ -108,12 +108,12 @@ PageType {
         onBackupRequested: PageController.goToPage(PageEnum.PageSettingsBackup)
         onRefreshRequested: if (root.actions) root.actions.refreshAll()
         onServiceRefreshRequested: function(id) { if (root.actions && !root.actions.refreshService(id)) PageController.showErrorMessage(root.actions.lastError) }
+        onServiceHealthRequested: function(id) { if (root.actions && !root.actions.checkServiceLocations(id)) PageController.showNotificationMessage(root.actions.lastError) }
         onServiceRemoveRequested: function(id) {
             removeDialog.serviceId = id
             removeDialog.serviceName = (root.locations.serviceInfo(id) || {}).name || id
             removeDialog.open()
         }
-        onHealthRequested: if (root.actions) root.actions.checkAllLocations()
         onHealthCancelRequested: if (root.actions) root.actions.cancelChecks()
         onPoolLocationRequested: function(id) { if (root.locations) root.locations.toggleMembership(id) }
         onRestrictedLocationRequested: function(id, enabled) { if (root.locations) root.locations.setRestrictedLocation(id, enabled) }
@@ -225,6 +225,11 @@ PageType {
             HopButton {
                 text: qsTr("Добавить")
                 objectName: "hopSubscriptionAdd"
+                displayText: "+"
+                Accessible.name: text
+                iconOnly: true
+                ToolTip.visible: hovered
+                ToolTip.text: text
                 enabled: (subscriptionLink.text.trim().length > 0 || configurationFile.text.trim().length > 0) && !HttpSubscriptions.busy
                 DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
                 onClicked: addDialog.submit()

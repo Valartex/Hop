@@ -49,6 +49,46 @@ QJsonObject awgConfig(ImportController &importer)
 class TestEndpointHealth : public QObject {
     Q_OBJECT
 private slots:
+    void subscriptionChecksStayWithinTheSelectedService()
+    {
+        SecureQSettings settings("Hop-Subscription-Checks", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); SecureAppSettingsRepository app(&settings);
+        ImportController importer(&servers, &app);
+        const auto makeConfig = [&](const QString &source) {
+            auto value = config(importer, true, 100);
+            value.insert("hopSubscription", QJsonObject{{"sourceId", source}, {"sourceName", source}});
+            return value;
+        };
+        QVERIFY(servers.applyNativeSubscriptionSnapshot("first", {{"a", makeConfig("first")}, {"b", makeConfig("first")}}));
+        QVERIFY(servers.applyNativeSubscriptionSnapshot("second", {{"c", makeConfig("second")}}));
+        hop::LocationCatalog catalog(&servers, &settings);
+        QVERIFY(catalog.entry("a")); QVERIFY(catalog.entry("c"));
+        const auto first = catalog.entry("a")->serviceId;
+        const auto second = catalog.entry("c")->serviceId;
+        QVERIFY(first != second);
+        QVERIFY(catalog.setServiceExpanded(first, false));
+        VpnConnection vpn(nullptr, nullptr); ConnectionController connection(&servers, &app, &vpn);
+        hop::HttpSubscriptionsController http(&servers, &importer, &connection);
+        hop::LocationCoordinator session(&catalog, &servers, &app, &connection, &vpn);
+        hop::EndpointHealthController health(&servers, nullptr, helper());
+        hop::ConnectionsPageController actions(&servers, &http, &catalog, &session, &health, &connection);
+        QVERIFY(actions.serviceActions().value(first).toMap().value("canCheck").toBool());
+        QVERIFY(actions.checkServiceLocations(first));
+        QVERIFY(health.isBusy());
+        QVERIFY(!actions.serviceActions().value(second).toMap().value("canCheck").toBool());
+        QVERIFY(!health.statuses().contains("c"));
+        QTRY_VERIFY(!health.isBusy());
+        QCOMPARE(health.history("a").value("count").toInt(), 1);
+        QCOMPARE(health.history("b").value("count").toInt(), 1);
+        QCOMPARE(health.history("c").value("count").toInt(), 0);
+        QVERIFY(actions.checkServiceLocations(second)); QTRY_VERIFY(!health.isBusy());
+        QCOMPARE(health.history("c").value("count").toInt(), 1);
+        QCOMPARE(health.history("a").value("count").toInt(), 1);
+        QVERIFY(!actions.checkServiceLocations("missing"));
+        QVERIFY(!actions.checkServiceLocations(QString()));
+        QVERIFY(!health.isBusy());
+    }
+
     void providerDiagnosticsAtFullQuotaKeepKeysAndNeverExportFiles()
     {
         SecureQSettings settings("Hop-Provider-Contract", "memory", nullptr, true, false);

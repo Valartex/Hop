@@ -2,6 +2,7 @@
     <qresource prefix="/ui/qml">
         <file>Components/HopDialog.qml</file>
         <file>Components/HopButton.qml</file>
+        <file>Components/HopRefreshButton.qml</file>
         <file>Components/HopRadioButton.qml</file>
         <file>Components/HopTextField.qml</file>
         <file>Components/HopSearchField.qml</file>

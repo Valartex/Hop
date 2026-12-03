@@ -283,8 +283,12 @@ Pane {
             HopButton {
                 objectName: "hopRoutesAdd"
                 Layout.alignment: Qt.AlignBottom
-                Layout.fillWidth: root.width < 700
                 text: qsTr("Добавить")
+                displayText: "+"
+                Accessible.name: text
+                iconOnly: true
+                ToolTip.visible: hovered
+                ToolTip.text: text
                 enabled: root.policy && !root.policy.busy && !root.policy.orderPending && value.text.trim().length > 0
                 onClicked: {
                     const accepted = root.policy.addRule(root.kindKeys[kind.currentIndex], value.text, root.targetKeys[target.currentIndex]);

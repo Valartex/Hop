@@ -82,6 +82,7 @@ QVariantMap ConnectionsPageController::serviceActions() const
     for (auto it = services.cbegin(); it != services.cend(); ++it) {
         const auto kind = m_catalog->serviceInfo(it.key()).value("kind").toString();
         result[it.key()] = QVariantMap{{"canRefresh", !m_subscriptions->isBusy() && !m_session->refreshing() && (kind == "http" || kind == "api")},
+                                      {"canCheck", canCheckService(it.key())},
                                       {"canRemove", !editingLocked()}};
     }
     return result;
@@ -134,8 +135,30 @@ bool ConnectionsPageController::checkLocation(const QString &id)
 }
 void ConnectionsPageController::checkAllLocations()
 {
+    checkLocations(QString());
+}
+bool ConnectionsPageController::canCheckService(const QString &id) const
+{
+    if (id.isEmpty() || m_health->isBusy()) { return false; }
+    for (const auto &entry : m_catalog->entries()) {
+        if (entry.serviceId != id) { continue; }
+        const bool current = m_session->running() && m_connection->isConnected() && m_session->activeId() == entry.id;
+        if (current || (entry.enabled && m_health->canCheckLocation(entry.id))) { return true; }
+    }
+    return false;
+}
+bool ConnectionsPageController::checkServiceLocations(const QString &id)
+{
+    if (!canCheckService(id)) { return fail(tr("Проверка времени ответа сейчас недоступна.")); }
+    m_error.clear(); emit errorChanged();
+    checkLocations(id);
+    return true;
+}
+void ConnectionsPageController::checkLocations(const QString &serviceId)
+{
     QStringList ids;
     for (const auto &entry : m_catalog->entries()) {
+        if (!serviceId.isEmpty() && entry.serviceId != serviceId) { continue; }
         if (m_session->running() && m_connection->isConnected() && m_session->activeId() == entry.id) {
             m_session->checkCurrentLocation(entry.id);
         } else if (entry.enabled && m_health->canCheckLocation(entry.id)) { ids.append(entry.id); }

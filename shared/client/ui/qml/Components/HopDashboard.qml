@@ -64,9 +64,9 @@ Rectangle {
     signal locationHealthRequested(string locationId)
     signal locationStatsRequested(string locationId)
     signal serviceRefreshRequested(string serviceId)
+    signal serviceHealthRequested(string serviceId)
     signal serviceRemoveRequested(string serviceId)
     signal refreshRequested
-    signal healthRequested
     signal healthCancelRequested
     signal releaseProtectionRequested
     signal poolLocationRequested(string locationId)
@@ -98,7 +98,7 @@ Rectangle {
         spacing: HopStyle.mobile ? 10 : 14
 
         GridLayout {
-            columns: HopStyle.mobile ? 4 : root.compact ? 2 : 3
+            columns: HopStyle.mobile ? 4 : 3
             columnSpacing: HopStyle.mobile ? 8 : 5
             Layout.fillWidth: true
             Item {
@@ -114,11 +114,8 @@ Rectangle {
                 elide: Text.ElideRight
                 Layout.fillWidth: true
             }
-            ActionButton {
+            HopRefreshButton {
                 objectName: "hopRefreshButton"
-                Layout.fillWidth: root.compact && !HopStyle.mobile
-                iconOnly: HopStyle.mobile
-                iconName: HopStyle.mobile ? "refresh" : ""
                 visible: root.subscriptionCount > 0
                 enabled: !root.subscriptionsBusy
                 text: qsTr("Обновить")
@@ -126,11 +123,13 @@ Rectangle {
             }
             ActionButton {
                 objectName: "hopAddButton"
-                Layout.fillWidth: root.compact && !HopStyle.mobile
                 visible: !root.onboarding
-                iconOnly: HopStyle.mobile
-                iconName: HopStyle.mobile ? "add" : ""
-                text: qsTr("+ Добавить")
+                iconOnly: true
+                text: qsTr("Добавить подключение")
+                displayText: "+"
+                Accessible.name: text
+                ToolTip.visible: hovered
+                ToolTip.text: text
                 onClicked: root.addRequested()
             }
         }
@@ -254,26 +253,6 @@ Rectangle {
             wrapMode: Text.WordWrap
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            visible: !root.onboarding
-            Label {
-                text: root.locationsAvailable ? qsTr("Локации") : qsTr("Сервисы и серверы")
-                color: root.textColor
-                font.pixelSize: 17
-                font.weight: Font.Medium
-                Layout.fillWidth: true
-            }
-            ActionButton {
-                objectName: "hopHealthButton"
-                visible: root.healthAvailable
-                text: root.healthBusy ? qsTr("Остановить") : qsTr("Проверить")
-                onClicked: root.healthBusy ? root.healthCancelRequested() : root.healthRequested()
-                ToolTip.visible: hovered
-                ToolTip.text: root.healthBusy ? qsTr("Остановить проверку времени ответа локаций") : qsTr("Проверить доступность локаций и время ответа")
-            }
-        }
-
         HopSearchField {
             objectName: "hopLocationSearch"
             visible: !root.onboarding
@@ -323,8 +302,13 @@ Rectangle {
                 HopButton {
                     objectName: "hopEmptyAddButton"
                     text: qsTr("Добавить подключение")
+                    displayText: "+"
+                    Accessible.name: text
+                    iconOnly: true
                     emphasized: true
-                    Layout.fillWidth: true
+                    Layout.alignment: Qt.AlignHCenter
+                    ToolTip.visible: hovered
+                    ToolTip.text: text
                     Layout.topMargin: 8
                     onClicked: root.addRequested()
                 }
@@ -525,6 +509,23 @@ Rectangle {
                                             objectName: "hopServiceInfo_" + serviceSection.section
                                             text: qsTr("Сведения о подписке")
                                             onTriggered: root.detailsRequested(serviceSection.section)
+                                        }
+                                        HopMenuItem {
+                                            objectName: "hopServiceHealth_" + serviceSection.section
+                                            text: qsTr("Проверить время ответа")
+                                            visible: root.healthAvailable
+                                            height: visible ? implicitHeight : 0
+                                            enabled: !root.healthBusy && serviceSection.actions.canCheck === true
+                                            ToolTip.visible: hovered
+                                            ToolTip.text: qsTr("Проверить время ответа всех локаций подписки")
+                                            onTriggered: root.serviceHealthRequested(serviceSection.section)
+                                        }
+                                        HopMenuItem {
+                                            objectName: "hopServiceHealthCancel_" + serviceSection.section
+                                            text: qsTr("Остановить проверку")
+                                            visible: root.healthBusy
+                                            height: visible ? implicitHeight : 0
+                                            onTriggered: root.healthCancelRequested()
                                         }
                                         HopMenuItem {
                                             objectName: "hopServiceRefresh_" + serviceSection.section

@@ -26,6 +26,7 @@ public:
     QString lastError() const { return m_error; }
     Q_INVOKABLE bool checkLocation(const QString &id);
     Q_INVOKABLE void checkAllLocations();
+    Q_INVOKABLE bool checkServiceLocations(const QString &id);
     Q_INVOKABLE void cancelChecks();
     Q_INVOKABLE void refreshAll();
     Q_INVOKABLE bool refreshService(const QString &id);
@@ -35,6 +36,8 @@ signals:
     void errorChanged();
 private:
     bool editingLocked() const;
+    bool canCheckService(const QString &id) const;
+    void checkLocations(const QString &serviceId);
     bool fail(const QString &message);
     SecureServersRepository *m_servers;
     HttpSubscriptionsController *m_subscriptions;
