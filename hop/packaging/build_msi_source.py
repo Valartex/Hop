@@ -43,6 +43,10 @@ element(upgrade, 'UpgradeVersion', Minimum=args.version, IncludeMinimum='no',
     Property='WIX_DOWNGRADE_DETECTED', MigrateFeatures='no', OnlyDetect='yes')
 element(package, 'Launch', Condition='Installed OR NOT WIX_DOWNGRADE_DETECTED', Message='Установлена более новая версия Hop.')
 element(package, 'MediaTemplate', EmbedCab='yes', CompressionLevel='high')
+# Старые Hop-пакеты сохраняли версию файлов upstream 5.x, которая выше текущей 0.2.x.
+# Файлы поставляются только в собственной папке Hop и заменяются независимо от старой версии.
+element(package, 'SetProperty', Id='REINSTALLMODE', Value='amus', Before='CostInitialize',
+    Sequence='both', Condition='WIX_UPGRADE_DETECTED AND NOT Installed')
 build = element(package, 'Property', Id='HOP_OS_BUILD', Secure='yes')
 element(build, 'RegistrySearch', Id='HopActualWindowsBuild', Root='HKLM',
     Key=r'SOFTWARE\Microsoft\Windows NT\CurrentVersion', Name='CurrentBuildNumber', Type='raw', Bitness='always64')
@@ -126,8 +130,10 @@ element(package, 'CustomAction', Id='HopRestoreServiceOnRollback', BinaryRef='Ho
 upgrade_condition = 'WIX_UPGRADE_DETECTED AND NOT Installed'
 element(sequence, 'Custom', Action='HopPrepareServiceRollback', After='InstallInitialize', Condition=upgrade_condition)
 element(sequence, 'Custom', Action='HopRestoreServiceOnRollback', After='HopPrepareServiceRollback', Condition=upgrade_condition)
-# Явно задаём порядок внутри транзакции до RemoveExistingProducts.
-element(sequence, 'RemoveExistingProducts', After='HopRestoreServiceOnRollback')
+# Ранний InstallExecute исполняет только регистрацию rollback, не завершая транзакцию.
+# RemoveExistingProducts допустим сразу после InstallExecute; файлы и служба новой версии ставятся позже.
+element(sequence, 'InstallExecute', After='HopRestoreServiceOnRollback')
+element(sequence, 'RemoveExistingProducts', After='InstallExecute')
 element(sequence, 'Custom', Action='HopStopOwnedTunnel', After='StopServices', Condition='Installed')
 element(sequence, 'Custom', Action='HopRemoveProtection', After='HopStopOwnedTunnel', Condition='REMOVE~="ALL" AND NOT UPGRADINGPRODUCTCODE')
 ET.SubElement(package, '{' + ui_ns + '}WixUI', {'Id': 'WixUI_InstallDir', 'InstallDirectory': 'INSTALLFOLDER'})

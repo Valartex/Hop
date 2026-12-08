@@ -17,9 +17,11 @@ if package is None or package.attrib.get('Name') != 'Hop':
 ET.SubElement(package, '{' + ns + '}CustomAction',
     Id='HopRollbackTestFailure', Error='HOP_TEST_ROLLBACK_AFTER_EXECUTE')
 sequence = package.find('{' + ns + '}InstallExecuteSequence')
-ET.SubElement(sequence, '{' + ns + '}InstallExecute', After='StartServices')
+if sequence.find('{' + ns + '}InstallExecute') is None:
+    ET.SubElement(sequence, '{' + ns + '}InstallExecute', After='StartServices')
+ET.SubElement(sequence, '{' + ns + '}InstallExecuteAgain', After='PublishProduct')
 ET.SubElement(sequence, '{' + ns + '}Custom', Action='HopRollbackTestFailure',
-    After='InstallExecute', Condition='NOT Installed')
+    After='InstallExecuteAgain', Condition='NOT Installed')
 args.output.parent.mkdir(parents=True, exist_ok=True)
 ET.indent(tree)
 tree.write(args.output, encoding='utf-8', xml_declaration=True)

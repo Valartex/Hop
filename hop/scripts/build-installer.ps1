@@ -26,8 +26,10 @@ $env:DOTNET_GENERATE_ASPNET_CERTIFICATE = 'false'
 & $hopWix build (Join-Path $hopOutput 'Hop.wxs') -arch x64 -culture ru-RU -ext $hopUi -out (Join-Path $hopOutput "Hop-$Version-windows-x64.msi")
 if ($LASTEXITCODE -ne 0) { throw 'MSI build failed' }
 $hopInstaller = Join-Path $hopOutput "Hop-$Version-windows-x64.msi"
-& $hopWix msi validate $hopInstaller
-if ($LASTEXITCODE -ne 0) { throw 'MSI validation failed' }
+$hopValidation = & $hopWix msi validate $hopInstaller 2>&1
+$hopValidationCode = $LASTEXITCODE
+$hopValidation | Write-Output
+if ($hopValidationCode -ne 0 -or $hopValidation -match ': warning WIX') { throw 'MSI validation failed or reported warnings' }
 Copy-Item -LiteralPath (Join-Path $hopStage 'BUILD-MANIFEST.json') -Destination (Join-Path $hopOutput 'SOURCE-BUILD-MANIFEST.json') -Force
 $hopHash = (Get-FileHash -LiteralPath $hopInstaller -Algorithm SHA256).Hash.ToLowerInvariant()
 "$hopHash  $([IO.Path]::GetFileName($hopInstaller))" | Set-Content -LiteralPath "$hopInstaller.sha256" -Encoding ascii

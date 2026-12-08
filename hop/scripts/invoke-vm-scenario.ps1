@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('InstallerInstall','InstallerVerify','InstallerGuiVpn','InstallerGui','InstallerRemove','InstallerInspect','InstallerUpgrade','InstallerRollback','InstallerDowngrade','InstallerServiceStart','RuntimeStage','GuiCatalog','GuiApiHealth','GuiApiVpn','GuiApiFreshVpn','GuiVpn','GuiAllFastest','GuiMonitoring','GuiIdleConnected','GuiIdleDisconnected','VlessPolicy','SmbRouting','Datasets','IpcScope','RouteRecovery','PacketMonitorInventory','PacketMonitorControl','BootInspect','WfpInventory','GuardScmRestart','BootDiagnostics')][string]$Scenario)
+param([Parameter(Mandatory)][ValidateSet('InstallerInstall','InstallerInstallPrevious','InstallerVerify','InstallerGuiVpn','InstallerGui','InstallerRemove','InstallerInspect','InstallerUpgrade','InstallerRollback','InstallerDowngrade','InstallerServiceStart','RuntimeStage','GuiCatalog','GuiApiHealth','GuiApiVpn','GuiApiFreshVpn','GuiVpn','GuiAllFastest','GuiMonitoring','GuiIdleConnected','GuiIdleDisconnected','VlessPolicy','SmbRouting','Datasets','IpcScope','RouteRecovery','PacketMonitorInventory','PacketMonitorControl','BootInspect','WfpInventory','GuardScmRestart','BootDiagnostics')][string]$Scenario)
 $ErrorActionPreference = 'Stop'
 $hopRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $hopMarkers = @{ InstallerInstall='HopInstallerPhase=install'; InstallerVerify='HopInstallerPhase=verify'; InstallerGuiVpn='HopInstallerPhase=gui-vpn'; InstallerRemove='HopInstallerPhase=remove'; InstallerInspect='HopInstallerInspect'; VlessPolicy='HopVlessPolicyTest'; Datasets='HopDatasetTest'; IpcScope='HopIpcScopeTest' }
@@ -15,6 +15,7 @@ $hopMarkers['InstallerRollback'] = 'HopInstallerPhase=rollback'
 $hopMarkers['InstallerDowngrade'] = 'HopInstallerPhase=downgrade'
 $hopMarkers['InstallerServiceStart'] = 'HopInstallerPhase=start-service'
 $hopMarkers['InstallerGui'] = 'HopInstallerPhase=gui'
+$hopMarkers['InstallerInstallPrevious'] = 'HopInstallerPhase=install-previous'
 $hopMarkers['RuntimeStage'] = 'HopRuntimeStageTest'
 $hopMarkers['GuiCatalog'] = 'HopReadOnlyCatalogTest'
 $hopMarkers['GuiApiHealth'] = 'HopReadOnlyApiHealthTest'
@@ -41,7 +42,7 @@ try {
     New-Item -ItemType Directory -Force -Path $hopArchive | Out-Null
     Get-ChildItem -LiteralPath $hopJobs -Filter ($hopJob.id + '*') | Copy-Item -Destination $hopArchive
     Copy-Item -LiteralPath (Join-Path $hopRoot 'build\windows-test\BUILD-MANIFEST.json') -Destination $hopArchive
-    $hopMsiName = switch ($Scenario) { 'InstallerRollback' { 'Hop-Rollback-Test.msi' }; 'InstallerDowngrade' { 'Hop-Previous.msi' }; default { 'Hop-Setup.msi' } }
+    $hopMsiName = switch ($Scenario) { 'InstallerRollback' { 'Hop-Rollback-Test.msi' }; 'InstallerDowngrade' { 'Hop-Previous.msi' }; 'InstallerInstallPrevious' { 'Hop-Previous.msi' }; default { 'Hop-Setup.msi' } }
     $hopMsiPath = Join-Path $hopRoot ('build\windows-test\' + $hopMsiName)
     if ($Scenario.StartsWith('Installer') -and (Test-Path -LiteralPath $hopMsiPath)) {
         Get-FileHash -LiteralPath $hopMsiPath -Algorithm SHA256 |

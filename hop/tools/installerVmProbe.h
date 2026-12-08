@@ -292,9 +292,24 @@ inline bool launchInstalledGuiAsOrdinaryUser(const QString &path, QTextStream &o
 inline int probeInstallerInVm(HANDLE mainService, const QUrl &url, QTextStream &output, const QString &phase = QStringLiteral("all"), const QString &importData = {})
 {
     if (!mainService) { return 7; }
-    const auto package = QCoreApplication::applicationDirPath() + "/Hop-Setup.msi";
+    const bool previous = phase == QStringLiteral("install-previous");
+    const auto package = QCoreApplication::applicationDirPath() + (previous ? "/Hop-Previous.msi" : "/Hop-Setup.msi");
     const auto destination = QStringLiteral("C:/Program Files/Hop VM Install");
+    const QSettings shellFolders(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Shell Folders"), QSettings::NativeFormat);
+    const auto shortcut = QDir::toNativeSeparators(shellFolders.value("Common Programs").toString() + "/Hop/Hop.lnk");
     if (phase == QStringLiteral("inspect")) {
+        const auto products = installedHopProducts();
+        output << "MSI related products: " << products.size() << Qt::endl;
+        for (const auto &product : products) {
+            output << "MSI registered product/version: " << product << "/" << installedHopVersion(product) << Qt::endl;
+        }
+        for (const auto &name : { QStringLiteral("Hop.exe"), QStringLiteral("Hop-service.exe") }) {
+            QFile installed(destination + '/' + name);
+            if (installed.open(QIODevice::ReadOnly)) {
+                output << "MSI installed SHA256 " << name << ": "
+                    << QCryptographicHash::hash(installed.readAll(), QCryptographicHash::Sha256).toHex() << Qt::endl;
+            }
+        }
         for (const auto &kind : { QStringLiteral("install"), QStringLiteral("uninstall") }) {
             const auto log = QDir::tempPath() + QStringLiteral("/Hop-MSI-%1.log").arg(kind);
             const auto target = QStringLiteral("//VBOXSVR/HopTestResults/HopJobs/Hop-MSI-%1-%2.log").arg(kind).arg(QCoreApplication::applicationPid());
@@ -367,14 +382,27 @@ inline int probeInstallerInVm(HANDLE mainService, const QUrl &url, QTextStream &
         return done ? process.exitCode() : -1;
     };
     const auto sourceMatches = [&]() {
+        QJsonObject previousHashes;
+        if (previous) {
+            QFile manifest(QCoreApplication::applicationDirPath() + "/Hop-VM-Previous-Payload.json");
+            if (!manifest.open(QIODevice::ReadOnly)) { return false; }
+            const auto data = QJsonDocument::fromJson(manifest.readAll()).object();
+            const auto products = installedHopProducts();
+            if (products.size() != 1 || installedHopVersion(products.first()) != data.value("installer").toObject().value("version").toString()) { return false; }
+            previousHashes = data.value("hashes").toObject();
+        }
         for (const auto &name : { QStringLiteral("Hop.exe"), QStringLiteral("Hop-service.exe") }) {
             QFile installed(destination + '/' + name), source(QCoreApplication::applicationDirPath() + '/' + name);
-            if (!installed.open(QIODevice::ReadOnly) || !source.open(QIODevice::ReadOnly)
-                || QCryptographicHash::hash(installed.readAll(), QCryptographicHash::Sha256) != QCryptographicHash::hash(source.readAll(), QCryptographicHash::Sha256)) { return false; }
+            if (!installed.open(QIODevice::ReadOnly)) { return false; }
+            const auto actual = QCryptographicHash::hash(installed.readAll(), QCryptographicHash::Sha256);
+            if (previous) {
+                if (actual.toHex() != previousHashes.value(name).toString().toLatin1()) { return false; }
+            } else if (!source.open(QIODevice::ReadOnly)
+                || actual != QCryptographicHash::hash(source.readAll(), QCryptographicHash::Sha256)) { return false; }
         }
         return true;
     };
-    if (phase == "install" || phase == "all") {
+    if (phase == "install" || previous || phase == "all") {
         if (!serviceMatches(true) || !sourceMatches()) {
             const int result = runMsi(true); output << "MSI install result: " << result << Qt::endl;
             if (result != 0 && result != 3010) { return 7; }
@@ -382,7 +410,7 @@ inline int probeInstallerInVm(HANDLE mainService, const QUrl &url, QTextStream &
         const bool valid = serviceMatches(true) && sourceMatches();
         output << "MSI service auto-start, owned path and file hash: " << valid << Qt::endl;
         if (!valid) { return 7; }
-        if (phase == "install") { return 0; }
+        if (phase == "install" || previous) { return 0; }
     }
     if (phase == "gui-all-fastest") {
         return serviceMatches(true) && sourceMatches()
@@ -403,8 +431,30 @@ inline int probeInstallerInVm(HANDLE mainService, const QUrl &url, QTextStream &
         return serviceMatches(true) && sourceMatches() && launchInstalledGuiAsOrdinaryUser(destination + "/Hop.exe", output, importData.isEmpty() ? url.toString() : importData, idle) ? 0 : 7;
     }
     if (phase == "gui") {
-        return serviceMatches(true) && sourceMatches()
-            && launchInstalledGuiAsOrdinaryUser(destination + "/Hop.exe", output) ? 0 : 7;
+        if (!serviceMatches(true) || !sourceMatches()) { return 7; }
+        QFile inventory(QCoreApplication::applicationDirPath() + "/Hop-VM-Payload.json");
+        if (!inventory.open(QIODevice::ReadOnly)) { return 7; }
+        const auto hashes = QJsonDocument::fromJson(inventory.readAll()).object();
+        if (hashes.isEmpty()) { return 7; }
+        for (auto file = hashes.constBegin(); file != hashes.constEnd(); ++file) {
+            const auto name = QDir::cleanPath(file.key());
+            if (QDir::isAbsolutePath(name) || name == ".." || name.startsWith("../")) { return 7; }
+            QFile installed(destination + '/' + name);
+            if (!installed.open(QIODevice::ReadOnly)
+                || QCryptographicHash::hash(installed.readAll(), QCryptographicHash::Sha256).toHex()
+                    != file.value().toString().toLatin1()) { return 7; }
+        }
+        output << "Installed MSI payload SHA256 verified: " << hashes.size() << " files" << Qt::endl;
+        // Проверяем разрешение объявленного ярлыка через Windows Installer без запуска VPN.
+        wchar_t product[39] {}, feature[39] {}, component[39] {}, target[32768] {};
+        DWORD length = 32768;
+        const bool validShortcut = MsiGetShortcutTargetW(reinterpret_cast<LPCWSTR>(shortcut.utf16()), product, feature, component) == ERROR_SUCCESS
+            && installedHopProducts().contains(QString::fromWCharArray(product))
+            && QString::fromWCharArray(feature) == "HopClient"
+            && MsiGetComponentPathW(product, component, target, &length) == INSTALLSTATE_LOCAL
+            && QDir::fromNativeSeparators(QString::fromWCharArray(target)).compare(destination + "/Hop.exe", Qt::CaseInsensitive) == 0;
+        output << "Installed advertised Start Menu shortcut valid: " << validShortcut << Qt::endl;
+        return validShortcut && launchInstalledGuiAsOrdinaryUser(destination + "/Hop.exe", output) ? 0 : 7;
     }
     if (phase == "verify" || phase == "all") {
         if (!serviceMatches(true) || !sourceMatches()) { return 7; }
@@ -415,26 +465,50 @@ inline int probeInstallerInVm(HANDLE mainService, const QUrl &url, QTextStream &
         if (!gui || !vpn) { return 7; }
     }
     if (phase == "remove" || phase == "all") {
-        if (!serviceMatches(false)) { return 7; }
-        QRemoteObjectNode node; node.connectToNode(QUrl(QStringLiteral("local:") + amnezia::getIpcServiceUrl()));
-        const QSharedPointer<IpcInterfaceReplica> replica(node.acquire<IpcInterfaceReplica>());
-        if (!replica->waitForSource(10000)) { return 7; }
-        const QJsonObject guard { { "vpnServer", "192.0.2.1" }, { "hopTransportPort", 443 }, { "killSwitchOption", true },
-            { "splitTunnelType", 0 }, { "dns1", "9.9.9.9" } };
-        auto protection = replica->applyTrafficGuard(guard, QString());
-        if (!protection.waitForFinished(5000) || !protection.returnValue()) { return 7; }
-        auto count = replica->trafficGuardFilterCount();
-        if (!count.waitForFinished(5000) || count.returnValue() <= 0) { return 7; }
-        output << "Retained protection before uninstall: " << count.returnValue() << Qt::endl;
+        if (!serviceMatches(false)) {
+            // Убираем повреждённый результат VM-прогона только при совпадении собственной регистрации и пути.
+            const QSettings registration(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Hop\\Installer"), QSettings::NativeFormat);
+            if (existing || installedHopProducts().size() != 1
+                || QDir::cleanPath(QDir::fromNativeSeparators(registration.value("InstallLocation").toString())).compare(destination, Qt::CaseInsensitive) != 0) { return 7; }
+            output << "Removing registered VM product with missing service; no active-service guard test" << Qt::endl;
+        } else {
+            QRemoteObjectNode node; node.connectToNode(QUrl(QStringLiteral("local:") + amnezia::getIpcServiceUrl()));
+            const QSharedPointer<IpcInterfaceReplica> replica(node.acquire<IpcInterfaceReplica>());
+            if (!replica->waitForSource(10000)) { return 7; }
+            const QJsonObject guard { { "vpnServer", "192.0.2.1" }, { "hopTransportPort", 443 }, { "killSwitchOption", true },
+                { "splitTunnelType", 0 }, { "dns1", "9.9.9.9" } };
+            auto protection = replica->applyTrafficGuard(guard, QString());
+            if (!protection.waitForFinished(5000) || !protection.returnValue()) { return 7; }
+            auto count = replica->trafficGuardFilterCount();
+            if (!count.waitForFinished(5000) || count.returnValue() <= 0) { return 7; }
+            output << "Retained protection before uninstall: " << count.returnValue() << Qt::endl;
+        }
         const int result = runMsi(false); output << "MSI uninstall result: " << result << Qt::endl;
         const auto service = OpenServiceW(manager, L"Hop-service", SERVICE_QUERY_STATUS);
         const bool removed = !service && GetLastError() == ERROR_SERVICE_DOES_NOT_EXIST;
         if (service) { CloseServiceHandle(service); }
-        const bool filesRemoved = !QFileInfo::exists(destination + "/Hop.exe");
+        bool filesRemoved = !QFileInfo::exists(destination + "/Hop.exe");
+        QFile inventory(QCoreApplication::applicationDirPath() + "/Hop-VM-Payload.json");
+        if (inventory.open(QIODevice::ReadOnly)) {
+            const auto hashes = QJsonDocument::fromJson(inventory.readAll()).object();
+            int remaining = 0;
+            for (auto file = hashes.constBegin(); file != hashes.constEnd(); ++file) {
+                const auto name = QDir::cleanPath(file.key());
+                if (QDir::isAbsolutePath(name) || name == ".." || name.startsWith("../")) { return 7; }
+                if (QFileInfo::exists(destination + '/' + name)) { ++remaining; }
+            }
+            output << "MSI payload files remaining: " << remaining << Qt::endl;
+            filesRemoved = filesRemoved && remaining == 0;
+        }
+        const QSettings registration(QStringLiteral("HKEY_LOCAL_MACHINE\\SOFTWARE\\Hop\\Installer"), QSettings::NativeFormat);
+        const bool registrationRemoved = installedHopProducts().isEmpty()
+            && !registration.contains("Installed") && !registration.contains("InstallLocation");
+        const bool shortcutRemoved = !QFileInfo::exists(shortcut);
+        output << "MSI product/registry/shortcut removed: " << registrationRemoved << "/" << shortcutRemoved << Qt::endl;
         output << "MSI files/service removed: " << (filesRemoved && removed) << Qt::endl;
         const auto filters = ownProtectionFiltersInVm();
         output << "Hop WFP filters after uninstall: " << filters << Qt::endl;
-        return (result == 0 || result == 3010) && removed && filesRemoved && filters == 0 ? 0 : 7;
+        return (result == 0 || result == 3010) && removed && filesRemoved && registrationRemoved && shortcutRemoved && filters == 0 ? 0 : 7;
     }
     return 7;
 }
