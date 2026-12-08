@@ -1,4 +1,4 @@
-param([Parameter(Mandatory)][ValidateSet('InstallerInstall','InstallerVerify','InstallerGuiVpn','InstallerRemove','InstallerInspect','InstallerUpgrade','InstallerRollback','InstallerDowngrade','InstallerServiceStart','RuntimeStage','GuiCatalog','GuiApiHealth','GuiApiVpn','GuiApiFreshVpn','GuiVpn','GuiAllFastest','GuiMonitoring','GuiIdleConnected','GuiIdleDisconnected','VlessPolicy','SmbRouting','Datasets','IpcScope','RouteRecovery','PacketMonitorInventory','PacketMonitorControl','BootInspect','WfpInventory','GuardScmRestart','BootDiagnostics')][string]$Scenario)
+param([Parameter(Mandatory)][ValidateSet('InstallerInstall','InstallerVerify','InstallerGuiVpn','InstallerGui','InstallerRemove','InstallerInspect','InstallerUpgrade','InstallerRollback','InstallerDowngrade','InstallerServiceStart','RuntimeStage','GuiCatalog','GuiApiHealth','GuiApiVpn','GuiApiFreshVpn','GuiVpn','GuiAllFastest','GuiMonitoring','GuiIdleConnected','GuiIdleDisconnected','VlessPolicy','SmbRouting','Datasets','IpcScope','RouteRecovery','PacketMonitorInventory','PacketMonitorControl','BootInspect','WfpInventory','GuardScmRestart','BootDiagnostics')][string]$Scenario)
 $ErrorActionPreference = 'Stop'
 $hopRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..\..'))
 $hopMarkers = @{ InstallerInstall='HopInstallerPhase=install'; InstallerVerify='HopInstallerPhase=verify'; InstallerGuiVpn='HopInstallerPhase=gui-vpn'; InstallerRemove='HopInstallerPhase=remove'; InstallerInspect='HopInstallerInspect'; VlessPolicy='HopVlessPolicyTest'; Datasets='HopDatasetTest'; IpcScope='HopIpcScopeTest' }
@@ -14,6 +14,7 @@ $hopMarkers['InstallerUpgrade'] = 'HopInstallerPhase=upgrade'
 $hopMarkers['InstallerRollback'] = 'HopInstallerPhase=rollback'
 $hopMarkers['InstallerDowngrade'] = 'HopInstallerPhase=downgrade'
 $hopMarkers['InstallerServiceStart'] = 'HopInstallerPhase=start-service'
+$hopMarkers['InstallerGui'] = 'HopInstallerPhase=gui'
 $hopMarkers['RuntimeStage'] = 'HopRuntimeStageTest'
 $hopMarkers['GuiCatalog'] = 'HopReadOnlyCatalogTest'
 $hopMarkers['GuiApiHealth'] = 'HopReadOnlyApiHealthTest'

@@ -402,6 +402,10 @@ inline int probeInstallerInVm(HANDLE mainService, const QUrl &url, QTextStream &
         if (phase == "gui-api-health") { return serviceMatches(true) && sourceMatches() && launchInstalledGuiAsOrdinaryUser(destination + "/Hop.exe", output, QStringLiteral("HopReadOnlyApiHealthTest")) ? 0 : 7; }
         return serviceMatches(true) && sourceMatches() && launchInstalledGuiAsOrdinaryUser(destination + "/Hop.exe", output, importData.isEmpty() ? url.toString() : importData, idle) ? 0 : 7;
     }
+    if (phase == "gui") {
+        return serviceMatches(true) && sourceMatches()
+            && launchInstalledGuiAsOrdinaryUser(destination + "/Hop.exe", output) ? 0 : 7;
+    }
     if (phase == "verify" || phase == "all") {
         if (!serviceMatches(true) || !sourceMatches()) { return 7; }
         const bool gui = launchInstalledGuiAsOrdinaryUser(destination + "/Hop.exe", output);

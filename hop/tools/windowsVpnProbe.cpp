@@ -194,7 +194,7 @@ int main(int argc, char **argv)
         if (extra.contains(QStringLiteral("# HopInstalledAwgGuiTest"))) { return probeInstallerInVm(serviceProcess, url, output, QStringLiteral("gui-vpn"), extra); }
         if (extra.contains(QStringLiteral("# HopSelectionTest"))) { return probeSelectionInVm(extra, output); }
         if (extra.contains(QStringLiteral("# HopCrossSelectionTest"))) { return probeSelectionInVm(extra, output, url); }
-        for (const auto &phase : { QStringLiteral("install"), QStringLiteral("verify"), QStringLiteral("gui-vpn"), QStringLiteral("remove"), QStringLiteral("upgrade"), QStringLiteral("rollback"), QStringLiteral("downgrade"), QStringLiteral("start-service") }) {
+        for (const auto &phase : { QStringLiteral("install"), QStringLiteral("verify"), QStringLiteral("gui-vpn"), QStringLiteral("gui"), QStringLiteral("remove"), QStringLiteral("upgrade"), QStringLiteral("rollback"), QStringLiteral("downgrade"), QStringLiteral("start-service") }) {
             if (extra.contains(QStringLiteral("# HopInstallerPhase=") + phase)) { return probeInstallerInVm(serviceProcess, url, output, phase); }
         }
         if (extra.contains(QStringLiteral("# HopInstallerInspect"))) { return probeInstallerInVm(serviceProcess, url, output, QStringLiteral("inspect")); }
