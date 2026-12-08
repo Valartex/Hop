@@ -48,18 +48,19 @@ element(build, 'RegistrySearch', Id='HopActualWindowsBuild', Root='HKLM',
     Key=r'SOFTWARE\Microsoft\Windows NT\CurrentVersion', Name='CurrentBuildNumber', Type='raw', Bitness='always64')
 element(package, 'Launch', Condition='Installed OR (VersionNT64 AND HOP_OS_BUILD >= 17763)',
     Message='Для Hop требуется Windows 10 x64 версии 1809 или новее.')
-element(package, 'Property', Id='ARPPRODUCTICON', Value='HopIcon')
+element(package, 'Property', Id='ARPPRODUCTICON', Value='HopIcon.exe')
 location = element(package, 'Property', Id='INSTALLFOLDER', Secure='yes')
 element(location, 'RegistrySearch', Id='HopPreviousInstallFolder', Root='HKLM',
     Key=r'Software\Hop\Installer', Name='InstallLocation', Type='raw', Bitness='always64')
-element(package, 'Icon', Id='HopIcon', SourceFile=str(stage / 'Hop.exe'))
+element(package, 'Icon', Id='HopIcon.exe', SourceFile=str(stage / 'Hop.exe'))
 program_files = element(package, 'StandardDirectory', Id='ProgramFiles64Folder')
 install = element(program_files, 'Directory', Id='INSTALLFOLDER', Name='Hop')
 directories = {Path('.'): install}
 feature = element(package, 'Feature', Id='HopClient', Title='Hop', Level='1')
 component_namespace = uuid.UUID('d25b3ce3-3bf1-47ca-acdf-df3fae4cab27')
 excluded = {'hop_windows_vpn_probe.exe', 'hop_xray_probe.exe', 'hop_gateway_probe.exe',
-            'hop_foreign_ipc_probe.exe', 'DEVELOPMENT.txt', 'Hop-VM-Extra.json', 'Hop-Setup.msi'}
+            'hop_foreign_ipc_probe.exe', 'DEVELOPMENT.txt', 'Hop-VM-Extra.json', 'Hop-Setup.msi',
+            'Qt6Test.dll', 'Qt6QuickTest.dll'}
 manifest = json.loads((stage / 'BUILD-MANIFEST.json').read_text(encoding='utf-8-sig'))
 manifest['installer'] = {'version': args.version, 'productCode': product_code,
     'upgradeCode': 'FAE4DDF6-DA49-4DAE-9A6C-1D591CB5F57F'}
@@ -74,7 +75,7 @@ for file in sorted(stage.rglob('*'), key=lambda p: str(p.relative_to(stage)).low
     relative = file.relative_to(stage)
     if file.name in excluded or file.name.startswith('Hop-VM-') or file.suffix.lower() in {'.pdb', '.ps1', '.cmd', '.msi'}:
         continue
-    if any(part.lower() == 'qmltooling' for part in relative.parts):
+    if any(part.lower() in {'qmltooling', 'qttest'} for part in relative.parts):
         continue
     parent = Path('.')
     for part in relative.parts[:-1]:
@@ -86,7 +87,12 @@ for file in sorted(stage.rglob('*'), key=lambda p: str(p.relative_to(stage)).low
     component = element(directories[parent], 'Component', Id=component_id,
         Guid=str(uuid.uuid5(component_namespace, relative.as_posix().lower())))
     file_id = 'HopClientFile' if relative.as_posix() == 'Hop.exe' else 'HopRecoveryFile' if relative.as_posix() == 'hop_guard_recover.exe' else identity('F', relative.as_posix())
-    element(component, 'File', Id=file_id, Source=str(payload_manifest if relative.as_posix() == 'BUILD-MANIFEST.json' else file), Name=file.name, KeyPath='yes')
+    installed_file = element(component, 'File', Id=file_id, Source=str(payload_manifest if relative.as_posix() == 'BUILD-MANIFEST.json' else file), Name=file.name, KeyPath='yes')
+    if relative.as_posix() == 'Hop.exe':
+        # Объявленный ярлык принадлежит файловому компоненту, а не профилю установившего пользователя.
+        element(installed_file, 'Shortcut', Id='HopStartMenuShortcut', Directory='HopMenuFolder',
+            Name='Hop', WorkingDirectory='INSTALLFOLDER', Icon='HopIcon.exe', Advertise='yes')
+        element(component, 'RemoveFolder', Id='HopRemoveMenuFolder', Directory='HopMenuFolder', On='uninstall')
     if relative.as_posix() == 'Hop-service.exe':
         service = element(component, 'ServiceInstall', Id='HopServiceInstall', Name='Hop-service', DisplayName='Hop Service',
             Description='VPN-служба Hop', Type='ownProcess', Start='auto', ErrorControl='normal', Vital='yes')
@@ -97,13 +103,12 @@ for file in sorted(stage.rglob('*'), key=lambda p: str(p.relative_to(stage)).low
     count += 1
 
 menu = element(package, 'StandardDirectory', Id='ProgramMenuFolder')
-menu_folder = element(menu, 'Directory', Id='HopMenuFolder', Name='Hop')
-shortcuts = element(menu_folder, 'Component', Id='HopShortcuts', Guid='CECC67D0-6871-4B1C-BF7B-A51DE63E7A36')
-element(shortcuts, 'Shortcut', Id='HopStartMenuShortcut', Name='Hop', Target='[#HopClientFile]', WorkingDirectory='INSTALLFOLDER', Icon='HopIcon')
-element(shortcuts, 'RemoveFolder', Id='HopRemoveMenuFolder', On='uninstall')
-element(shortcuts, 'RegistryValue', Root='HKLM', Key=r'Software\Hop\Installer', Name='Installed', Type='integer', Value='1', KeyPath='yes')
-element(shortcuts, 'RegistryValue', Root='HKLM', Key=r'Software\Hop\Installer', Name='InstallLocation', Type='string', Value='[INSTALLFOLDER]')
-element(feature, 'ComponentRef', Id='HopShortcuts')
+element(menu, 'Directory', Id='HopMenuFolder', Name='Hop')
+registration = element(install, 'Component', Id='HopInstallerRegistration',
+    Guid=str(uuid.uuid5(component_namespace, 'installer-registration')))
+element(registration, 'RegistryValue', Root='HKLM', Key=r'Software\Hop\Installer', Name='Installed', Type='integer', Value='1', KeyPath='yes')
+element(registration, 'RegistryValue', Root='HKLM', Key=r'Software\Hop\Installer', Name='InstallLocation', Type='string', Value='[INSTALLFOLDER]')
+element(feature, 'ComponentRef', Id='HopInstallerRegistration')
 
 # Upgrade сохраняет защиту; явное удаление снимает только собственные правила Hop.
 element(package, 'CustomAction', Id='HopStopOwnedTunnel', FileRef='HopRecoveryFile', ExeCommand='--stop-owned-hop-tunnel',
