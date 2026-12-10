@@ -8,6 +8,8 @@ with the English application interface:
   state. A local UI fixture models the connection transitions without starting
   a service or tunnel. This is an interface demonstration, not a recording of
   a real VPN connection.
+  The Connected state shows illustrative response time plus download/upload
+  rates for VPN and direct traffic; these values update during the demonstration.
 - `connections-demo-en.webp`: type a location search, select the result, clear
   the filter, and collapse/expand subscription groups.
 - `pool-demo-en.webp`: choose automatic mode, select a reserve location, and
