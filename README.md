@@ -13,8 +13,8 @@
 </div>
 
 <p align="center">
-  <img src="docs/hop/images/connections-en.png" alt="Hop connections screen with VLESS / Reality and AmneziaWG locations grouped by subscription" width="1000">
-  <br><sub>Windows interface with demonstration data. Provider names are examples.</sub>
+  <img src="docs/hop/images/connections-demo-en.webp" alt="Animated Hop demonstration: searching locations, selecting a server, and expanding subscription groups" width="1000">
+  <br><sub>Search, select, and organize locations. English interface with demonstration data.</sub>
 </p>
 
 ## Why Hop
@@ -50,25 +50,40 @@ Hop remains in active development. Android packages are not published yet.
 
 ## Features
 
-| | What you can do |
-| --- | --- |
-| **Protocols** | Use VLESS / Reality and AmneziaWG, including AWG 3.1 profiles |
-| **Subscriptions** | Import and refresh HTTPS subscriptions and Amnezia API catalogs; keep locations grouped by service |
-| **Location selection** | Pin a location, order a reserve pool, include countries, or choose by measured response time |
-| **Routing** | Order domain, IP/CIDR, GeoIP, and GeoSite rules with VPN / Direct / Block actions; import DAT files locally or over HTTPS |
-| **Connection health** | Check locations, inspect response times, and configure switching after failures or sustained high latency |
-| **Interface** | Use Russian, English, or Chinese; follow the system's light or dark appearance |
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/connections-demo-en.webp" alt="Find a location: Filter locations across subscriptions, select a server, and expand or collapse each service." width="440">
+      <p><strong>Find a location</strong><br>Filter locations across subscriptions, select a server, and expand or collapse each service.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/pool-demo-en.webp" alt="Set your reserve order: Switch to automatic mode and move locations up or down in the reserve pool." width="440">
+      <p><strong>Set your reserve order</strong><br>Switch to automatic mode and move locations up or down in the reserve pool.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/routes-demo-en.webp" alt="Edit traffic rules: Add a Direct exception, change rule priority, and apply the new order." width="440">
+      <p><strong>Edit traffic rules</strong><br>Add a Direct exception, change rule priority, and apply the new order.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/history-demo-en.webp" alt="Inspect response times: Move across the chart to inspect individual measurements and failed checks." width="440">
+      <p><strong>Inspect response times</strong><br>Move across the chart to inspect individual measurements and failed checks.</p>
+    </td>
+  </tr>
+</table>
 
-### A history you can inspect
+The demonstrations use the real Hop interface with sample subscriptions and
+synthetic latency measurements. Response time is shown in milliseconds; it is
+not a download-speed benchmark.
 
-<p align="center">
-  <img src="docs/hop/images/latency-history-en.png" alt="Hop response-time chart with individual measurements, a failed-check marker, and minimum, average, and maximum response times" width="640">
-  <br><sub>Demonstration measurements; these are not provider benchmarks.</sub>
-</p>
+- **Protocols:** VLESS / Reality and AmneziaWG, including AWG 3.1 profiles.
+- **Routing:** domains, IP/CIDR, GeoIP, and GeoSite with VPN / Direct / Block actions;
+  DAT files can be imported locally or over HTTPS.
+- **Interface:** Russian, English, and Chinese; system light and dark appearance.
 
-The chart shows response time in milliseconds, along with failed checks and
-summary values for the selected period. It helps you compare stability over time;
-it does not measure download speed.
+[Still preview: connections](docs/hop/images/connections-en.png) ·
+[Still preview: response-time history](docs/hop/images/latency-history-en.png)
 
 ## Getting started
 

@@ -1,19 +1,35 @@
-# README images
+# README media
 
-- `hop.png`: the existing orange rabbit application icon, copied from
-  `shared/client/images/hop/logo-preview.png` without changes.
-- `connections-en.png`: Windows QML connections view with demonstration services
-  and locations, captured during desktop UI verification.
-- `latency-history-en.png`: Windows QML response-time chart with synthetic samples,
-  captured during chart verification. The values are not provider benchmarks.
+The English and Russian READMEs share four looping animated WebP demonstrations
+with the English application interface:
 
-These images contain no subscription URLs, access keys, or real VPN profiles.
-The screenshots illustrate the interface and do not assert that a connection
-was established or that a particular provider is currently available.
+- `connections-demo-en.webp`: type a location search, select the result, clear
+  the filter, and collapse/expand subscription groups.
+- `pool-demo-en.webp`: choose automatic mode, select a reserve location, and
+  change its position with the actual priority controls.
+- `routes-demo-en.webp`: add a Direct domain exception, change its priority,
+  apply the new rule order, and remove the demonstration rule.
+- `history-demo-en.webp`: move across the latency chart to inspect individual
+  measurements and a failed check.
 
-The three SVG badges are local, static assets, so the README has no dependency
-on an external badge service.
+The captures use the application's real QML components, English translation,
+location catalog/search model, and routing controller. Input events drive the
+controls; the selected location, pool order, and routing changes are checked
+before encoding. The source frames are captured at 15 frames per second and
+encoded as 1100 × 700 WebP loops with pauses for reading. A cursor, click feedback,
+rounded window border, and teal/orange background frame the recordings.
 
-Both screenshots use the application's English translation and real QML components,
-with demonstration data and synthetic measurements. They are shared by the English
-and Russian README. The original Russian captures remain as archived assets.
+All server entries are documentation fixtures. Settings are kept in memory,
+no VPN session is started, and chart samples are synthetic. These demonstrations
+show interface behavior, not provider availability or network benchmarks. No
+subscription URLs, access keys, or real VPN profiles are included.
+
+The still images `connections-en.png` and `latency-history-en.png` remain linked
+as static alternatives. Original Russian captures are archived as `connections.png`
+and `latency-history.png`.
+
+`hop.png` is the existing orange rabbit application icon, copied from
+`shared/client/images/hop/logo-preview.png` without changes. The three SVG badges
+are local static assets, independent of an external badge service.
+
+Capture helpers, source frames, contact sheets, and encoder scripts remain local.
