@@ -13,8 +13,8 @@
 </div>
 
 <p align="center">
-  <img src="docs/hop/images/connections-demo-en.webp" alt="Animated Hop demonstration: searching locations, selecting a server, and expanding subscription groups" width="1000">
-  <br><sub>Search, select, and organize locations. English interface with demonstration data.</sub>
+  <img src="docs/hop/images/hero-demo-en.webp" alt="Animated Hop interface demo: selecting a location, connecting, showing Connected, and disconnecting in a simulated VPN session" width="1000">
+  <br><sub>Choose a location, then Connect → Connecting → Connected → Disconnect. English interface; simulated VPN session.</sub>
 </p>
 
 ## Why Hop

@@ -13,8 +13,8 @@
 </div>
 
 <p align="center">
-  <img src="docs/hop/images/connections-demo-en.webp" alt="Анимация Hop: поиск локаций, выбор сервера и сворачивание групп подписок" width="1000">
-  <br><sub>Поиск, выбор и группировка локаций. Английский интерфейс с демонстрационными данными.</sub>
+  <img src="docs/hop/images/hero-demo-en.webp" alt="Демонстрация интерфейса Hop: выбор локации, подключение, статус Connected и отключение в моделируемой VPN-сессии" width="1000">
+  <br><sub>Выбор локации, затем Connect → Connecting → Connected → Disconnect. Английский интерфейс; VPN-сессия моделируется.</sub>
 </p>
 
 ## Зачем Hop

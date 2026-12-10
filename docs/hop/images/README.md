@@ -1,8 +1,12 @@
 # README media
 
-The English and Russian READMEs share four looping animated WebP demonstrations
+The English and Russian READMEs share five looping animated WebP demonstrations
 with the English application interface:
 
+- `hero-demo-en.webp`: search for a location, select it, click Connect, show
+  Connecting and Connected, click Disconnect, and return to the disconnected
+  state. A local UI fixture models the connection transitions without starting
+  a service or tunnel. Both the image and its caption label this simulation.
 - `connections-demo-en.webp`: type a location search, select the result, clear
   the filter, and collapse/expand subscription groups.
 - `pool-demo-en.webp`: choose automatic mode, select a reserve location, and
@@ -14,7 +18,7 @@ with the English application interface:
 
 The captures use the application's real QML components, English translation,
 location catalog/search model, and routing controller. Input events drive the
-controls; the selected location, pool order, and routing changes are checked
+controls; the selected location, connection UI states, pool order, and routing changes are checked
 before encoding. The source frames are captured at 15 frames per second and
 encoded as 1100 × 700 WebP loops with pauses for reading. A cursor, click feedback,
 rounded window border, and teal/orange background frame the recordings.
