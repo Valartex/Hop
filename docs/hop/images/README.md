@@ -6,7 +6,8 @@ with the English application interface:
 - `hero-demo-en.webp`: search for a location, select it, click Connect, show
   Connecting and Connected, click Disconnect, and return to the disconnected
   state. A local UI fixture models the connection transitions without starting
-  a service or tunnel. Both the image and its caption label this simulation.
+  a service or tunnel. This is an interface demonstration, not a recording of
+  a real VPN connection.
 - `connections-demo-en.webp`: type a location search, select the result, clear
   the filter, and collapse/expand subscription groups.
 - `pool-demo-en.webp`: choose automatic mode, select a reserve location, and

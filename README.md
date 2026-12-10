@@ -4,8 +4,8 @@
   <p><strong>Your subscriptions. Your routes. Your next connection.</strong></p>
   <p>A VPN client that brings VLESS / Reality and AmneziaWG together.<br>Choose a location, set your routing rules, and keep a reserve ready.</p>
   <p>
-    <a href="#platforms-and-downloads"><img src="docs/hop/images/status.svg" alt="In development"></a>
-    <a href="#platforms-and-downloads"><img src="docs/hop/images/platforms.svg" alt="Windows and Android"></a>
+    <a href="#download"><img src="docs/hop/images/status.svg" alt="In development"></a>
+    <a href="#download"><img src="docs/hop/images/platforms.svg" alt="Windows and Android"></a>
     <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="GPLv3 license"></a>
   </p>
   <p><strong>English</strong> · <a href="README_RU.md">Русский</a></p>
@@ -14,7 +14,6 @@
 
 <p align="center">
   <img src="docs/hop/images/hero-demo-en.webp" alt="Animated Hop interface demo: selecting a location, connecting, showing Connected, and disconnecting in a simulated VPN session" width="1000">
-  <br><sub>Choose a location, then Connect → Connecting → Connected → Disconnect. English interface; simulated VPN session.</sub>
 </p>
 
 ## Why Hop
@@ -28,16 +27,7 @@
 - **See how a location responds.** Check availability and explore up to seven days
   of response-time history, including failed checks.
 
-## Platforms and downloads
-
-**[Download Hop for Windows x64 — MSI 0.2.56](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi)**
-
-The installer includes Hop client **0.2.0.55**. Installation, upgrades, rollback,
-and uninstall were validated in a Windows 10 VM. The package is unsigned.
-[Release notes and SHA-256](https://github.com/Valartex/Hop/releases/tag/v0.2.56) ·
-[Installer validation](https://github.com/Valartex/Hop/blob/v0.2.56/docs/hop/windows-installer-validation-2026-12-08.md)
-
-Hop remains in active development. Android packages are not published yet.
+## Download
 
 | Platform | Status | Download / build |
 | --- | --- | --- |
