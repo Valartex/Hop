@@ -16,6 +16,15 @@ cd Hop
 
 For an existing checkout, run `git submodule update --init --recursive`.
 
+To use the source corresponding to the published Windows installer, check out
+its release tag before building:
+
+```powershell
+git fetch origin tag v0.2.56
+git switch --detach v0.2.56
+git submodule update --init --recursive
+```
+
 ## Windows
 
 ### Toolchain
@@ -76,10 +85,19 @@ The staging directory contains `Hop.exe`, `Hop-service.exe`, dependencies,
 license notices, and a build manifest. This is a development package;
 copying it does not install the privileged service required for system VPN.
 
-The [MSI build script](../../hop/scripts/build-installer.ps1) additionally needs
+The [MSI build script](https://github.com/Valartex/Hop/blob/v0.2.56/hop/scripts/build-installer.ps1) additionally needs
 WiX 4.0.6 and its UI extension in the local `.tools/wix/` layout. It consumes a
-staged package and produces an installer under `build/installer/`. No installer
-is currently published in GitHub Releases.
+staged package and produces an installer under `build/installer/`. To build from
+the `v0.2.56` source after staging:
+
+```powershell
+& hop/scripts/build-installer.ps1 -Stage build/windows-stage -Version 0.2.56
+```
+
+The ready-to-install [Windows MSI 0.2.56](https://github.com/Valartex/Hop/releases/tag/v0.2.56)
+contains client 0.2.0.55 and includes a SHA-256 checksum. The published package is
+unsigned; its [installer lifecycle report](https://github.com/Valartex/Hop/blob/v0.2.56/docs/hop/windows-installer-validation-2026-12-08.md)
+records the Windows 10 VM checks.
 
 For system connection tests, consult the [Windows VM guide](windows-vm-test.md)
 and [project log](../../HOP.md). Run those tests in the intended isolated VM.

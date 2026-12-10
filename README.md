@@ -9,11 +9,11 @@
     <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="GPLv3 license"></a>
   </p>
   <p><strong>English</strong> · <a href="README_RU.md">Русский</a></p>
-  <p><a href="#why-hop">Why Hop</a> · <a href="#getting-started">Getting started</a> · <a href="docs/hop/build.md">Build from source</a> · <a href="https://github.com/Valartex/Hop/issues">Feedback</a></p>
+  <p><a href="https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi"><strong>Download for Windows</strong></a> · <a href="#why-hop">Why Hop</a> · <a href="#getting-started">Getting started</a> · <a href="docs/hop/build.md">Build from source</a> · <a href="https://github.com/Valartex/Hop/issues">Feedback</a></p>
 </div>
 
 <p align="center">
-  <img src="docs/hop/images/connections.png" alt="Hop connections screen with VLESS / Reality and AmneziaWG locations grouped by subscription" width="1000">
+  <img src="docs/hop/images/connections-en.png" alt="Hop connections screen with VLESS / Reality and AmneziaWG locations grouped by subscription" width="1000">
   <br><sub>Windows interface with demonstration data. Provider names are examples.</sub>
 </p>
 
@@ -30,12 +30,18 @@
 
 ## Platforms and downloads
 
-Hop is in active development. **No ready-to-install builds have been published
-on GitHub yet.** The repository contains the source code and build scripts.
+**[Download Hop for Windows x64 — MSI 0.2.56](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi)**
 
-| Platform | Status | Build instructions |
+The installer includes Hop client **0.2.0.55**. Installation, upgrades, rollback,
+and uninstall were validated in a Windows 10 VM. The package is unsigned.
+[Release notes and SHA-256](https://github.com/Valartex/Hop/releases/tag/v0.2.56) ·
+[Installer validation](https://github.com/Valartex/Hop/blob/v0.2.56/docs/hop/windows-installer-validation-2026-12-08.md)
+
+Hop remains in active development. Android packages are not published yet.
+
+| Platform | Status | Download / build |
 | --- | --- | --- |
-| Windows x64 | Main desktop client; connection, routing, and recovery have dedicated VM test reports | [Windows build](docs/hop/build.md#windows) |
+| Windows x64 | MSI 0.2.56 · client 0.2.0.55 | [Download installer](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi) · [Build](docs/hop/build.md#windows) |
 | Android arm64 | Phone client in development; device and network acceptance is ongoing | [Android build](platforms/android/README.md) |
 | Linux, macOS, iOS | Upstream platform code remains; Hop builds are not validated | [Roadmap](docs/hop/roadmap.md) |
 
@@ -56,7 +62,7 @@ on GitHub yet.** The repository contains the source code and build scripts.
 ### A history you can inspect
 
 <p align="center">
-  <img src="docs/hop/images/latency-history.png" alt="Hop response-time chart with individual measurements, a failed-check marker, and minimum, average, and maximum response times" width="640">
+  <img src="docs/hop/images/latency-history-en.png" alt="Hop response-time chart with individual measurements, a failed-check marker, and minimum, average, and maximum response times" width="640">
   <br><sub>Demonstration measurements; these are not provider benchmarks.</sub>
 </p>
 
@@ -66,7 +72,11 @@ it does not measure download speed.
 
 ## Getting started
 
-Once you have a development build:
+1. [Download the Windows installer](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi) and run it.
+2. Complete the installation of Hop and its Windows service.
+3. Open Hop from the Start menu.
+
+Then add your connection:
 
 1. Open **Connections → Add** and import a supported subscription, access key,
    or configuration. Hop needs access to a VPN server or provider you already use.

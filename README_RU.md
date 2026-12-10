@@ -9,12 +9,12 @@
     <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="Лицензия GPLv3"></a>
   </p>
   <p><a href="README.md">English</a> · <strong>Русский</strong></p>
-  <p><a href="#зачем-hop">Зачем Hop</a> · <a href="#с-чего-начать">С чего начать</a> · <a href="docs/hop/build.md">Сборка из исходников</a> · <a href="https://github.com/Valartex/Hop/issues">Обратная связь</a></p>
+  <p><a href="https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi"><strong>Скачать для Windows</strong></a> · <a href="#зачем-hop">Зачем Hop</a> · <a href="#с-чего-начать">С чего начать</a> · <a href="docs/hop/build.md">Сборка из исходников</a> · <a href="https://github.com/Valartex/Hop/issues">Обратная связь</a></p>
 </div>
 
 <p align="center">
-  <img src="docs/hop/images/connections.png" alt="Экран подключений Hop: локации VLESS / Reality и AmneziaWG сгруппированы по подпискам" width="1000">
-  <br><sub>Интерфейс Windows с демонстрационными данными. Названия провайдеров приведены для примера.</sub>
+  <img src="docs/hop/images/connections-en.png" alt="Экран подключений Hop: локации VLESS / Reality и AmneziaWG сгруппированы по подпискам" width="1000">
+  <br><sub>Интерфейс Windows на английском языке с демонстрационными данными. Названия провайдеров приведены для примера.</sub>
 </p>
 
 ## Зачем Hop
@@ -30,12 +30,18 @@
 
 ## Платформы и загрузка
 
-Hop активно разрабатывается. **Готовые установочные сборки в GitHub пока
-не опубликованы.** В репозитории доступны исходники и скрипты сборки.
+**[Скачать Hop для Windows x64 — MSI 0.2.56](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi)**
+
+Установщик содержит клиент Hop **0.2.0.55**. Установка, обновления, откат
+и удаление проверены в Windows 10 VM. Пакет не подписан цифровым сертификатом.
+[Описание выпуска и SHA-256](https://github.com/Valartex/Hop/releases/tag/v0.2.56) ·
+[Проверка установщика](https://github.com/Valartex/Hop/blob/v0.2.56/docs/hop/windows-installer-validation-2026-12-08.md)
+
+Hop продолжает разрабатываться. Пакеты Android пока не опубликованы.
 
 | Платформа | Состояние | Инструкции |
 | --- | --- | --- |
-| Windows x64 | Основной настольный клиент; подключение, маршрутизация и восстановление описаны в отчётах проверок на VM | [Сборка Windows](docs/hop/build.md#windows) |
+| Windows x64 | MSI 0.2.56 · клиент 0.2.0.55 | [Скачать установщик](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi) · [Сборка](docs/hop/build.md#windows) |
 | Android arm64 | Телефонный клиент в разработке; приёмка на устройстве и в реальных сетях продолжается | [Сборка Android](platforms/android/README.md) |
 | Linux, macOS, iOS | Код платформ из upstream сохранён; сборки Hop не проверены | [План работ](docs/hop/roadmap.md) |
 
@@ -56,7 +62,7 @@ Hop активно разрабатывается. **Готовые устано
 ### История, которую можно изучить
 
 <p align="center">
-  <img src="docs/hop/images/latency-history.png" alt="График времени ответа Hop: отдельные замеры, отметка неудачной проверки, минимальное, среднее и максимальное время ответа" width="640">
+  <img src="docs/hop/images/latency-history-en.png" alt="График времени ответа Hop: отдельные замеры, отметка неудачной проверки, минимальное, среднее и максимальное время ответа" width="640">
   <br><sub>Демонстрационные замеры; это не сравнительный тест провайдеров.</sub>
 </p>
 
@@ -66,7 +72,11 @@ Hop активно разрабатывается. **Готовые устано
 
 ## С чего начать
 
-Если у вас уже есть сборка для разработки:
+1. [Скачайте установщик Windows](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi) и запустите его.
+2. Пройдите мастер установки приложения и службы Hop.
+3. Откройте Hop через меню «Пуск».
+
+Затем добавьте подключение:
 
 1. Откройте **Подключения → Добавить** и импортируйте поддерживаемую подписку,
    ключ доступа или конфигурацию. Для работы нужен ваш VPN-сервер или провайдер.
