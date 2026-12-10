@@ -1,180 +1,156 @@
-# Amnezia VPN
+<div align="center">
+  <img src="docs/hop/images/hop.png" alt="Hop" width="88" height="88">
+  <h1>Hop</h1>
+  <p><strong>Ваши подписки. Ваши маршруты. Ваше следующее подключение.</strong></p>
+  <p>VPN-клиент, объединяющий VLESS / Reality и AmneziaWG.<br>Выберите локацию, настройте маршруты и держите резерв под рукой.</p>
+  <p>
+    <a href="#платформы-и-загрузка"><img src="docs/hop/images/status.svg" alt="В разработке"></a>
+    <a href="#платформы-и-загрузка"><img src="docs/hop/images/platforms.svg" alt="Windows и Android"></a>
+    <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="Лицензия GPLv3"></a>
+  </p>
+  <p><a href="README.md">English</a> · <strong>Русский</strong></p>
+  <p><a href="#зачем-hop">Зачем Hop</a> · <a href="#с-чего-начать">С чего начать</a> · <a href="docs/hop/build.md">Сборка из исходников</a> · <a href="https://github.com/Valartex/Hop/issues">Обратная связь</a></p>
+</div>
 
-### _Лучший клиент для создания VPN на собственном сервере_
+<p align="center">
+  <img src="docs/hop/images/connections.png" alt="Экран подключений Hop: локации VLESS / Reality и AmneziaWG сгруппированы по подпискам" width="1000">
+  <br><sub>Интерфейс Windows с демонстрационными данными. Названия провайдеров приведены для примера.</sub>
+</p>
 
-[![Build Status](https://github.com/amnezia-vpn/amnezia-client/actions/workflows/deploy.yml/badge.svg?branch=dev)](https://github.com/amnezia-vpn/amnezia-client/actions/workflows/deploy.yml?query=branch:dev)
-[![Gitpod ready-to-code](https://img.shields.io/badge/Gitpod-ready--to--code-blue?logo=gitpod)](https://gitpod.io/#https://github.com/amnezia-vpn/amnezia-client)
+## Зачем Hop
 
-### [English](https://github.com/amnezia-vpn/amnezia-client/blob/dev/README.md) | Русский
-[AmneziaVPN](https://amnezia.org?utm_source=github&utm_campaign=amnezia_website-readme-ru) — это open source VPN-клиент, ключевая особенность которого заключается в возможности развернуть собственный VPN на вашем сервере.
+- **Все подписки вместе.** Локации из HTTPS-подписок, API-ключей Amnezia
+  и импортированных конфигураций собраны в одном списке.
+- **Управление маршрутами.** Отправляйте домены, диапазоны IP, категории GeoIP
+  и GeoSite через VPN, напрямую или блокируйте их.
+- **Выбор способа переключения.** Закрепите одну локацию, составьте резервный
+  пул или выбирайте по времени ответа. Группы стран объединяют локации разных подписок.
+- **Наглядная доступность.** Проверяйте локации и смотрите историю времени
+  ответа за семь дней, включая неудачные проверки.
 
-[![Image](https://github.com/amnezia-vpn/amnezia-client/blob/dev/metadata/img-readme/uipic4.png)](https://amnezia.org)
+## Платформы и загрузка
 
-### [Сайт](https://amnezia.org?utm_source=github&utm_campaign=amnezia_website-readme-ru) | [Зеркало сайта](https://storage.googleapis.com/amnezia/amnezia.org?utm_source=github&utm_campaign=amnezia_website-readme-ru-mirror) | [Документация](https://docs.amnezia.org) | [Решение проблем](https://docs.amnezia.org/troubleshooting)
+Hop активно разрабатывается. **Готовые установочные сборки в GitHub пока
+не опубликованы.** В репозитории доступны исходники и скрипты сборки.
 
-> [!TIP]
-> Если [сайт Amnezia](https://amnezia.org?utm_source=github&utm_campaign=amnezia_website-readme-ru) заблокирован в вашем регионе, вы можете воспользоваться [ссылкой на зеркало](https://storage.googleapis.com/amnezia/amnezia.org?utm_source=github&utm_campaign=amnezia_website-readme-ru-mirror).
+| Платформа | Состояние | Инструкции |
+| --- | --- | --- |
+| Windows x64 | Основной настольный клиент; подключение, маршрутизация и восстановление описаны в отчётах проверок на VM | [Сборка Windows](docs/hop/build.md#windows) |
+| Android arm64 | Телефонный клиент в разработке; приёмка на устройстве и в реальных сетях продолжается | [Сборка Android](platforms/android/README.md) |
+| Linux, macOS, iOS | Код платформ из upstream сохранён; сборки Hop не проверены | [План работ](docs/hop/roadmap.md) |
 
-<a href="https://storage.googleapis.com/amnezia/amnezia.org?m-path=/ru/downloads&utm_source=github&utm_campaign=amnezia_button-readme-ru-mirror"><img src="https://github.com/amnezia-vpn/amnezia-client/blob/dev/metadata/img-readme/download-website-ru.svg" width="150" style="max-width: 100%; margin-right: 10px"></a>
+[Релизы](https://github.com/Valartex/Hop/releases) ·
+[Состояние разработки и отчёты проверок](HOP.md)
 
+## Возможности
 
-[Все релизы](https://github.com/amnezia-vpn/amnezia-client/releases)
+| | Что можно делать |
+| --- | --- |
+| **Протоколы** | Использовать VLESS / Reality и AmneziaWG, включая профили AWG 3.1 |
+| **Подписки** | Импортировать и обновлять HTTPS-подписки и API-каталоги Amnezia; просматривать локации по сервисам |
+| **Выбор локаций** | Закрепить локацию, упорядочить резервный пул, добавить страны или выбирать по измеренному времени ответа |
+| **Маршруты** | Задавать порядок правил для доменов, IP/CIDR, GeoIP и GeoSite с действиями VPN / Direct / Block; загружать DAT с диска или по HTTPS |
+| **Состояние связи** | Проверять локации, смотреть время ответа и настраивать переключение при отказах или длительном превышении задержки |
+| **Интерфейс** | Выбирать русский, английский или китайский язык; использовать системную светлую или тёмную тему |
 
-<br/>
+### История, которую можно изучить
 
-<a href="https://www.testiny.io"><img src="https://github.com/amnezia-vpn/amnezia-client/blob/dev/metadata/img-readme/testiny.png" height="28px"></a>
+<p align="center">
+  <img src="docs/hop/images/latency-history.png" alt="График времени ответа Hop: отдельные замеры, отметка неудачной проверки, минимальное, среднее и максимальное время ответа" width="640">
+  <br><sub>Демонстрационные замеры; это не сравнительный тест провайдеров.</sub>
+</p>
 
-## Особенности
+График показывает время ответа в миллисекундах, неудачные проверки и сводные
+значения за выбранный период. Он помогает оценить стабильность связи во времени;
+скорость скачивания в Мбит/с здесь не измеряется.
 
-- Простой в использовании — введите IP-адрес, SSH-логин и пароль, и Amnezia автоматически установит VPN-контейнеры Docker на ваш сервер и подключится к VPN.
-- Классические VPN-протоколы: OpenVPN, WireGuard и IKEv2.
-- Протоколы с маскировкой трафика (обфускацией): OpenVPN с плагином [Cloak](https://github.com/cbeuw/Cloak), Shadowsocks (OpenVPN over Shadowsocks), [AmneziaWG](https://docs.amnezia.org/documentation/amnezia-wg/) и XRay.
-- Поддержка Split Tunneling — добавляйте любые сайты или приложения в список, чтобы включить VPN только для них.
-- Поддерживает платформы: Windows, macOS, Linux, Android, iOS.
-- Поддержка конфигурации протокола AmneziaWG на [бета-прошивке Keenetic](https://docs.keenetic.com/ua/air/kn-1611/en/6319-latest-development-release.html#UUID-186c4108-5afd-c10b-f38a-cdff6c17fab3_section-idm33192196168192-improved).
+## С чего начать
 
-## Ссылки
+Если у вас уже есть сборка для разработки:
 
-- [https://amnezia.org](https://amnezia.org/?utm_source=github&utm_campaign=amnezia_website-read) - Веб-сайт проекта | [Альтернативная ссылка (зеркало)](https://storage.googleapis.com/amnezia/amnezia.org?utm_source=github&utm_campaign=amnezia_website-read)
-- [https://docs.amnezia.org](https://docs.amnezia.org/?utm_source=github&utm_campaign=amnezia_website-read) - Документация | [Альтернативная ссылка (зеркало)](https://storage.googleapis.com/amnezia/docs?utm_source=github&utm_campaign=amnezia_website-read)
-- [https://www.reddit.com/r/AmneziaVPN](https://www.reddit.com/r/AmneziaVPN) - Reddit  
-- [https://telegram.me/amnezia_vpn_en](https://telegram.me/amnezia_vpn_en) - Канал поддержки в Telegram (Английский)
-- [https://telegram.me/amnezia_vpn_ir](https://telegram.me/amnezia_vpn_ir) - Канал поддержки в Telegram (Фарси)
-- [https://telegram.me/amnezia_vpn_mm](https://telegram.me/amnezia_vpn_mm) - Канал поддержки в Telegram (Мьянма) 
-- [https://telegram.me/amnezia_vpn](https://telegram.me/amnezia_vpn) - Канал поддержки в Telegram  (Русский)
-- [Оформите Premium на 6 или 12 месяцев](https://storage.googleapis.com/amnezia/pay?utm_source=github&utm_campaign=ampay-read)
+1. Откройте **Подключения → Добавить** и импортируйте поддерживаемую подписку,
+   ключ доступа или конфигурацию. Для работы нужен ваш VPN-сервер или провайдер.
+2. Выберите локацию. При необходимости проверьте доступность и подключитесь.
+3. В разделе **Маршруты** укажите, какой трафик отправлять через VPN, напрямую
+   или блокировать.
+4. В разделе **Автопереключение** выберите режим и настройте резервный пул.
 
-## Технологии
+Для работы с исходниками:
 
-AmneziaVPN использует несколько проектов с открытым исходным кодом:
-
-- [OpenSSL](https://www.openssl.org/)
-- [OpenVPN](https://openvpn.net/)
-- [Qt](https://www.qt.io/)
-- [LibSsh](https://libssh.org)
-- [WireGuard](https://www.wireguard.com/)
-- [Xray-core](https://xtls.github.io/en/)
-- [Conan](https://conan.io/)
-- и другие...
-
-## Помощь с переводами
-
-Загрузите самые актуальные файлы перевода.
-
-Перейдите на [вкладку "Actions"](https://github.com/amnezia-vpn/amnezia-client/actions?query=is%3Asuccess+branch%3Adev), нажмите на первую строку. Затем прокрутите вниз до раздела "Artifacts" и скачайте "AmneziaVPN_translations".
-
-Распакуйте этот файл. Каждый файл с расширением *.ts содержит строки для соответствующего языка.
-
-Переведите или исправьте строки в одном или нескольких файлах *.ts и загрузите их обратно в этот репозиторий в папку ``client/translations``. Это можно сделать через веб-интерфейс или любым другим знакомым вам способом.
-
-## Проверка исходного кода
-
-После клонирования репозитория обязательно загрузите все подмодули.
-
-```bash
-git submodule update --init --recursive
+```powershell
+git clone --recurse-submodules https://github.com/Valartex/Hop.git
+cd Hop
 ```
 
-## Руководство по разработке
+Далее следуйте [руководству по сборке Windows](docs/hop/build.md) или
+[инструкции Android](platforms/android/README.md).
 
-Хотите внести свой вклад? Добро пожаловать!
+## Частые вопросы
 
-### Требования для сборки
+<details>
+<summary><strong>Входит ли VPN-подписка в Hop?</strong></summary>
 
-* [`CMake`](https://cmake.org/download/)
-* Компилятор и система сборки, в зависимости от таргета:
-  - [Linux] Любые `make` и `gcc`
-  - [Apple] [`Xcode`](https://developer.apple.com/xcode/) или [`Xcode command line tools`](https://developer.apple.com/xcode/)
-  - [Windows] [`Visual Studio 2022`](https://aka.ms/vs/17/release/vs_community.exe) или [`VS 2022 Build Tools`](https://aka.ms/vs/17/release/vs_buildtools.exe)
-  - [Android] [`Android SDK`](#установка-android-sdk) и [`Ninja`](https://ninja-build.org/)
-* [`Qt 6.10+`](https://www.qt.io/download-open-source) со следующими модулями:
-  - Основные модули для таргета (Desktop/Android/iOS)
-  - Qt 5 Compatibility module
-  - Qt Remote Objects
-* Пакетный менеджер [`Conan`](https://conan.io/downloads)
-  - На MacOS достаточно использовать `homebrew` или установить в `.venv` в корень проекта 
-  - Для остальных систем необходимо прописать пути в `PATH`
-* (Необязательно) Заивисимости для установщиков:
-  - [Windows/Linux] [`Qt Installer Framework`](https://www.qt.io/download-open-source)
-  - [Windows] [`WIX toolset`](https://github.com/wixtoolset/wix/releases)
+Нет. Hop — это клиент. Добавьте поддерживаемую подписку, ключ Amnezia
+или конфигурацию своего сервера. Hop не продаёт доступ и не разворачивает серверы.
 
-### Сборка проекта через скрипты
+</details>
 
-* Запустите скрипты, находящиеся в папке `deploy`
-* Если все зависимости установлены в стандартных локациях, скрипт найдёт их самостоятельно
-* Если пути отличаются, их нужно явно указать используя:
-  - `QT_INSTALL_DIR` - корневая папка установки Qt
-  - `QT_ROOT_PATH`   - корневая папка Qt Framework
-  - `QIF_ROOT_PATH`  - корневая папка Qt Installer Framework
-  - `ANDROID_HOME`   - путь к Android SDK
-  - и другие. Их можно получить из вышеуказанных скриптов
+<details>
+<summary><strong>Может ли Hop переключиться с выбранной локации?</strong></summary>
 
-Unix-like:
-```bash
-# Build executables for the host platform
-deploy/build.sh
+В ручном режиме Hop переподключается к выбранной локации. В автоматических
+режимах применяется настроенная вами политика. Работающее подключение
+сохраняется, даже если появился более быстрый кандидат.
 
-# Or just
-deploy/build.sh
+</details>
 
-# Build executables and installers for the host platform
-deploy/build.sh --installer all
+<details>
+<summary><strong>Как работает защита соединения?</strong></summary>
 
-# Build Android APK and AAB
-deploy/build.sh -t android --aab
+В Windows защита действует в пределах VPN-сессии Hop: трафик, назначенный VPN,
+блокируется при потере соединения и переключении, а правила Direct продолжают
+работать. Явное отключение и штатный выход завершают сессию. Постоянная
+блокировка до запуска Hop и после перезагрузки не входит в текущий объём работ.
 
-# Call for help
-deploy/build.sh -h
-```
+Полноценный IPv6-туннель в текущей Windows-версии не поддерживается; IPv6
+блокируется во время VPN-сессии. В Android используются VpnService и системные
+настройки VPN. Подробности платформ описаны в [требованиях](docs/hop/requirements.md)
+и [документации Android](platforms/android/README.md).
 
-Windows:
-```batch
-:: Build executables for Windows
-deploy/build.bat
+</details>
 
-:: Build executables with IFW installer for Windows
-deploy/build.bat --installer ifw
+<details>
+<summary><strong>Готов ли Hop к работе в любой сети?</strong></summary>
 
-:: Build executables with IFW and WIX installer for Windows
-deploy/build.bat --installer ifw --installer wix
+Проверки разработки относятся к конкретным сборкам, устройствам и сетям.
+Они не гарантируют доступность провайдера или подключение в ограниченной сети.
+Известные ограничения приведены в [журнале проекта](HOP.md) и отчётах платформ.
 
-:: Or just
-deploy/build.bat --installer all
-```
+</details>
 
-### Разработка в IDE
+## Обратная связь и разработка
 
-* Можно использовать любые IDE которые умеют работать с CMake и находить Qt Kits. Например:
-  - `Qt Creator`
-  - `Visual Studio Code` with `Qt Extension Pack`
-  - и так далее
+[Сообщить об ошибке или предложить улучшение](https://github.com/Valartex/Hop/issues).
+Укажите версию Hop, ОС, протокол и шаги воспроизведения. Перед приложением
+снимков экрана и журналов удалите ссылки подписок, ключи доступа, пароли
+и другие личные данные.
 
-* Для использования `Xcode` нужно сконфигурировать проект с помощью `cmake`. Самый простой способ это сделать - использовать `Qt Creator` для конфигурации. Затем, нужно открыть файл `AmneziaVPN.xcodeproj` из папки сборки с помощью `Xcode`. Учтите, что никакие файлы фактически не сохраняются - они сохраняются в директории сборки. Если требуется, скопируйте файлы вручную
+| Для разработчиков | |
+| --- | --- |
+| [Руководство по сборке](docs/hop/build.md) | Инструменты, сборка Windows и автономные проверки |
+| [Архитектура](docs/hop/architecture.md) | Общие модули и интеграция платформ |
+| [Требования](docs/hop/requirements.md) | Ожидаемое поведение и объём приёмки |
+| [План работ](docs/hop/roadmap.md) | Запланированные задачи и этапы |
+| [Журнал проекта](HOP.md) | Результаты отдельных сборок и известные ограничения |
 
-* `Android studio` может быть использована подобным вышеуказанному способу - нужно использовать `cmake` вручную или через `Qt Creator` для конфигурации. Далее, откройте `<build-dir>/client/android-build` в `Android studio`. Не забудьте скопировать изменённые файлы в папку с исходным кодом - все файлы, изменённые в IDE, сохраняются фактически в папке сборки.
+## Благодарности и лицензия
 
-### Установка Android SDK
+Hop основан на [Amnezia VPN](https://github.com/amnezia-vpn/amnezia-client)
+и использует C++, Qt 6, QML, Xray и AmneziaWG. Спасибо разработчикам upstream
+и сопровождающим этих проектов.
 
-* Android SDK может быть установлен следующими способами:
-  - Используя `Qt Creator`, через настройки в пунктах `Preferences`->`SDKs`
-  - Используя `Android studio`. По умолчанию необходимые `SDK` устанавливаются автоматически.
-  - Вручную, используя `sdk-manager`. Подробности можно найти [здесь](https://developer.android.com/tools)
-
-## Лицензия
-
-GPL v3.0
-
-## Донаты
-
-Patreon: [https://www.patreon.com/amneziavpn](https://www.patreon.com/amneziavpn)
-
-Bitcoin: bc1qmhtgcf9637rl3kqyy22r2a8wa8laka4t9rx2mf <br>
-USDT BEP20: 0x6abD576765a826f87D1D95183438f9408C901bE4 <br>
-USDT TRC20: TELAitazF1MZGmiNjTcnxDjEiH5oe7LC9d <br>
-XMR: 48spms39jt1L2L5vyw2RQW6CXD6odUd4jFu19GZcDyKKQV9U88wsJVjSbL4CfRys37jVMdoaWVPSvezCQPhHXUW5UKLqUp3 <br> 
-TON: UQDpU1CyKRmg7L8mNScKk9FRc2SlESuI7N-Hby4nX-CcVmns
-
-## Благодарности
-
-Этот проект тестируется с помощью BrowserStack.
-Мы выражаем благодарность [BrowserStack](https://www.browserstack.com) за поддержку нашего проекта.
+Лицензия — [GPLv3](LICENSE). Уведомления о сторонних компонентах —
+в [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+Исходные README Amnezia сохранены на
+[английском](docs/upstream/README.amnezia.md) и
+[русском](docs/upstream/README.amnezia.ru.md).
