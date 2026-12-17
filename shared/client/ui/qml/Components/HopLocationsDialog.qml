@@ -11,7 +11,7 @@ HopDialog {
     modal: true
     standardButtons: Dialog.Close
     width: Math.min(560, parent ? parent.width - 32 : 560)
-    height: Math.min(520, parent ? parent.height - 32 : 520)
+    height: Math.min(520, maximumHeight)
 
     ScrollView {
         id: policyScroll

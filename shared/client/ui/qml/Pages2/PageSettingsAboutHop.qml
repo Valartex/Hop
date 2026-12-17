@@ -11,7 +11,7 @@ PageType {
     ScrollView {
         id: aboutScroll
         anchors.fill: parent
-        anchors.margins: 24
+        anchors.margins: HopStyle.mobile ? 16 : 24
         contentWidth: availableWidth
         clip: true
         ScrollBar.vertical: HopScrollBar {}
@@ -43,7 +43,7 @@ PageType {
             text: qsTr("Поддержка VLESS / Reality и AmneziaWG 3.1. Подписки и импорт конфигураций, ручной выбор локаций и автоматическое переключение между ними. Раздельная маршрутизация трафика через VPN или напрямую, проверки задержки и история замеров.")
             color: HopStyle.muted
             wrapMode: Text.WordWrap
-            lineHeight: 1.4
+            lineHeight: HopStyle.mobile ? 1.2 : 1.4
         }
         Label {
             id: githubLink

@@ -1162,6 +1162,9 @@ Run a check or enable status updates in settings.</translation>
     </context>
     <context>
         <name>PageSettingsHop</name>
+        <message><source>При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.</source><translation>Automatic selection uses regular locations on Wi-Fi and bypass profiles from the auto-pool on mobile data.</translation></message>
+        <message><source>Профили обхода отмечаются в меню локации.</source><translation>Mark bypass profiles in the location menu.</translation></message>
+        <message><source>Сначала обычные локации, затем отмеченные профили обхода из автопула.</source><translation>Try regular locations first, then marked bypass profiles from the auto-pool.</translation></message>
         <message>
             <source>Выбирать локацию при смене сети</source>
             <translation>Select location when network changes</translation>
@@ -1363,6 +1366,7 @@ Run a check or enable status updates in settings.</translation>
     </context>
     <context>
         <name>PageStart</name>
+        <message><source>Добавление конфигурации</source><translation>Add configuration</translation></message>
         <message>
             <location filename="../ui/qml/Pages2/PageStart.qml" line="+219" />
             <source>Logging was disabled after 14 days, log files were deleted</source>
@@ -2121,6 +2125,7 @@ Remove the server from the app to continue.</translation>
     </context>
     <context>
         <name>HopOrderTable</name>
+        <message><source>Действия</source><translation>Actions</translation></message>
         <message>
             <source>Выше</source>
             <translation>Move up</translation>
@@ -2220,4 +2225,9 @@ Remove the server from the app to continue.</translation>
         <translation>The check stopped because the overall waiting time was exceeded. Check the required location separately.</translation>
     </message>
 </context>
+    <context>
+        <name>HopMobileNavigation</name>
+        <message><source>Назад</source><translation>Back</translation></message>
+        <message><source>Меню навигации</source><translation>Navigation menu</translation></message>
+    </context>
 </TS>

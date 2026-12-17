@@ -4,6 +4,7 @@ import Style 1.0
 
 Dialog {
     id: control
+    readonly property real maximumHeight: parent ? Math.max(0, parent.height - 32) : 640
     parent: Overlay.overlay
     popupType: Popup.Item
     modal: true

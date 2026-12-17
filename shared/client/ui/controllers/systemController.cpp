@@ -107,6 +107,17 @@ bool SystemController::readFile(const QString &fileName, QString &data)
     return true;
 }
 
+QString SystemController::getFileDisplayName(const QString &fileName)
+{
+#ifdef Q_OS_ANDROID
+    if (fileName.startsWith(QStringLiteral("content:"))) {
+        return AndroidController::instance()->getFileName(fileName);
+    }
+#endif
+    const QUrl url(fileName);
+    return QFileInfo(url.isLocalFile() ? url.toLocalFile() : fileName).fileName();
+}
+
 QString SystemController::getFileName(const QString &acceptLabel, const QString &nameFilter,
                                       const QString &selectedFile, const bool isSaveMode, const QString &defaultSuffix)
 {

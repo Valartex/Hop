@@ -102,13 +102,14 @@ Item {
     }
     HopDialog {
         id: mobileDialog
+        objectName: "hopLocationStatsPopup"
         modal: true
         focus: true
         closePolicy: Popup.CloseOnEscape
-        title: root.title
+        title: qsTr("Статистика локации")
         width: Math.min(720, parent ? parent.width - 32 : 720)
-        height: Math.min(640, parent ? parent.height - 32 : 640)
-        anchors.centerIn: parent
+        height: Math.min(root.points.length ? 640 : 520, maximumHeight)
+        anchors.centerIn: HopStyle.mobile ? null : parent
         onClosed: root.visible = false
         footer: null
         contentItem: Loader {
@@ -120,7 +121,7 @@ Item {
         id: statisticsBody
         Pane {
             padding: 0
-            font.family: Qt.platform.os === "windows" ? "Segoe UI" : "PT Root UI VF"
+            font.family: HopStyle.mobile ? "Roboto" : Qt.platform.os === "windows" ? "Segoe UI" : "PT Root UI VF"
             font.pixelSize: 14
             palette.windowText: HopStyle.text
             palette.text: HopStyle.text
@@ -146,6 +147,16 @@ Item {
                         spacing: 10
                         Label {
                             Layout.fillWidth: true
+                            visible: HopStyle.mobile && text.length > 0
+                            text: root.info.name || ""
+                            textFormat: Text.PlainText
+                            color: HopStyle.text
+                            font.pixelSize: 16
+                            font.weight: Font.Medium
+                            wrapMode: Text.Wrap
+                        }
+                        Label {
+                            Layout.fillWidth: true
                             text: root.info.api ? qsTr("Ответ DNS через выбранную локацию") : (root.info.protocol || "").indexOf("AmneziaWG") >= 0 ? qsTr("Ответ на проверку AmneziaWG") : qsTr("Ответ HTTPS через выбранную локацию")
                             color: HopStyle.muted
                             wrapMode: Text.WordWrap
@@ -166,6 +177,7 @@ Item {
                             HopButton {
                                 objectName: "hopLocationStatsCheck"
                                 text: qsTr("Проверить")
+                                implicitWidth: HopStyle.mobile ? 104 : 160
                                 enabled: root.checkAvailable
                                 onClicked: root.checkRequested()
                             }
@@ -180,6 +192,7 @@ Item {
                         }
                         Label {
                             objectName: "hopLocationStatsSummary"
+                            visible: !HopStyle.mobile || root.statistics.count > 0
                             Layout.fillWidth: true
                             text: qsTr("Минимум: %1   Среднее: %2   Максимум: %3").arg(root.ms(root.statistics.minimum)).arg(root.ms(root.statistics.average)).arg(root.ms(root.statistics.maximum))
                             wrapMode: Text.WordWrap
@@ -187,10 +200,12 @@ Item {
                         Label {
                             Layout.fillWidth: true
                             text: qsTr("Замеров: %1 · Без ответа: %2").arg(root.statistics.count || 0).arg(root.statistics.failures || 0)
+                            visible: !HopStyle.mobile || root.statistics.count > 0
                             color: HopStyle.muted
                         }
                         Label {
                             objectName: "hopLatencyScale"
+                            visible: !HopStyle.mobile || root.points.length > 0
                             Layout.fillWidth: true
                             wrapMode: Text.WordWrap
                             text: (graph.geometry.logarithmic ? qsTr("Время ответа, мс · логарифмическая шкала") : qsTr("Время ответа, мс")) + (root.statistics.aggregated ? " · " + root.intervalLabel() : "")
@@ -228,12 +243,14 @@ Item {
                         Label {
                             Layout.fillWidth: true
                             text: root.points.length ? Qt.formatDateTime(new Date(Number(root.statistics.windowStart || root.points[0].at)), "dd.MM HH:mm:ss") + " — " + Qt.formatDateTime(new Date(Number(root.statistics.windowEnd || root.points[root.points.length - 1].at)), "dd.MM HH:mm:ss") : ""
+                            visible: !HopStyle.mobile || text.length > 0
                             color: HopStyle.muted
                             font.pixelSize: 12
                         }
                         Label {
                             Layout.fillWidth: true
                             text: (root.statistics.aggregated ? qsTr("Линия — среднее за интервал, полоса — минимум и максимум.") : qsTr("Линия — отдельные замеры.")) + " " + qsTr("Красная полоса снизу — замеры без ответа; яркость отражает их долю.") + "\n" + qsTr("История хранится 7 дней. Масштаб и детализация зависят от периода; сводные показатели учитывают все замеры.")
+                            visible: !HopStyle.mobile || root.points.length > 0
                             wrapMode: Text.WordWrap
                             color: HopStyle.muted
                             font.pixelSize: 12

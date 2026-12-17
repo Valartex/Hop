@@ -19,7 +19,7 @@ Pane {
         return targetNames[targetKeys.indexOf(key)] || key;
     }
     function kindName(key) {
-        return key === "geoip-source" ? "GeoIP" : key === "geosite-source" ? "GeoSite" : key === "ip" ? "IP" : qsTr("Домен");
+        return key === "geoip-source" || key === "geoip" ? "GeoIP" : key === "geosite-source" || key === "geosite" ? "GeoSite" : key === "ip" ? "IP" : qsTr("Домен");
     }
     function updateLabel(rule) {
         if (!rule.sourceRule)
@@ -50,14 +50,40 @@ Pane {
     background: Rectangle {
         color: HopStyle.background
     }
+    HopDialog {
+        id: ruleDialog
+        objectName: "hopRouteEditorDialog"
+        title: qsTr("Добавить")
+        modal: true
+        width: Math.min(480, parent ? parent.width - 32 : 480)
+        standardButtons: Dialog.Cancel
+        onClosed: if (HopStyle.mobile) Qt.inputMethod.hide()
+        ScrollView {
+            id: ruleScroll
+            objectName: "hopRouteFormScroll"
+            width: parent.width
+            height: Math.min(implicitHeight, parent.height)
+            implicitHeight: ruleForm.implicitHeight
+            contentWidth: availableWidth
+            clip: true
+            Item {
+                id: mobileFormHost
+                width: ruleScroll.availableWidth
+                implicitHeight: ruleForm.implicitHeight
+            }
+        }
+    }
     contentItem: ColumnLayout {
+        id: routesColumn
         spacing: 10
         Connections {
             target: root.policy
             function onChanged() {
                 if (root.pendingInput && !root.policy.busy) {
-                    if (!root.policy.lastError)
+                    if (!root.policy.lastError) {
                         value.clear();
+                        if (HopStyle.mobile) ruleDialog.close();
+                    }
                     root.pendingInput = false;
                 }
             }
@@ -134,9 +160,21 @@ Pane {
                 onClicked: root.policy.applyOrder()
             }
         }
+        HopButton {
+            objectName: "hopRoutesOpenEditor"
+            visible: HopStyle.mobile
+            Layout.fillWidth: true
+            text: qsTr("Добавить")
+            emphasized: true
+            enabled: root.policy && !root.policy.busy && !root.policy.orderPending
+            onClicked: ruleDialog.open()
+        }
         HopOrderTable {
             id: routesTable
             objectName: "hopRoutesList"
+            mobileTitleRole: "value"
+            mobileSubtitleRoles: ["kindLabel", "targetLabel"]
+            mobileDetailRole: "updatedLabel"
             Layout.fillWidth: true
             Layout.fillHeight: !HopStyle.mobile
             rows: root.policy ? root.policy.rules.map(rule => ({
@@ -150,9 +188,9 @@ Pane {
                     })) : []
             columns: [
                 {
-                    title: qsTr("Приоритет"),
+                    title: HopStyle.mobile ? qsTr("№") : qsTr("Приоритет"),
                     role: "row",
-                    width: 100
+                    width: HopStyle.mobile ? 44 : 100
                 },
                 {
                     title: qsTr("Тип"),
@@ -168,18 +206,18 @@ Pane {
                 {
                     title: qsTr("Направление"),
                     role: "targetLabel",
-                    width: 130
+                    width: HopStyle.mobile ? 104 : 130
                 },
                 {
                     title: qsTr("Автообновление"),
                     role: "autoUpdate",
                     checkbox: true,
-                    width: 140
+                    width: HopStyle.mobile ? 120 : 140
                 },
                 {
                     title: qsTr("Последнее обновление"),
                     role: "updatedLabel",
-                    width: 190
+                    width: HopStyle.mobile ? 150 : 190
                 }
             ]
             minimumColumnsWidth: 720
@@ -212,13 +250,18 @@ Pane {
             color: HopStyle.dark ? "#e7a276" : "#924f16"
         }
         GridLayout {
+            id: ruleForm
+            readonly property bool compact: HopStyle.mobile || root.width < 700
+            parent: HopStyle.mobile ? mobileFormHost : routesColumn
+            width: HopStyle.mobile ? mobileFormHost.width : implicitWidth
+            height: implicitHeight
             Layout.fillWidth: true
             Layout.fillHeight: false
-            columns: root.width < 700 ? 1 : 4
+            columns: compact ? 1 : 4
             columnSpacing: 6
             ColumnLayout {
-                Layout.preferredWidth: root.width < 700 ? -1 : 140
-                Layout.fillWidth: root.width < 700
+                Layout.preferredWidth: ruleForm.compact ? -1 : 140
+                Layout.fillWidth: ruleForm.compact
                 spacing: 6
                 Label {
                     text: qsTr("Тип")
@@ -266,8 +309,8 @@ Pane {
                 }
             }
             ColumnLayout {
-                Layout.preferredWidth: root.width < 700 ? -1 : 170
-                Layout.fillWidth: root.width < 700
+                Layout.preferredWidth: ruleForm.compact ? -1 : 170
+                Layout.fillWidth: ruleForm.compact
                 spacing: 6
                 Label {
                     text: qsTr("Направление")
@@ -284,27 +327,43 @@ Pane {
                 objectName: "hopRoutesAdd"
                 Layout.alignment: Qt.AlignBottom
                 text: qsTr("Добавить")
-                displayText: "+"
+                displayText: HopStyle.mobile ? text : "+"
                 Accessible.name: text
-                iconOnly: true
+                iconOnly: !HopStyle.mobile
+                emphasized: HopStyle.mobile
+                Layout.fillWidth: HopStyle.mobile
                 ToolTip.visible: hovered
                 ToolTip.text: text
                 enabled: root.policy && !root.policy.busy && !root.policy.orderPending && value.text.trim().length > 0
                 onClicked: {
                     const accepted = root.policy.addRule(root.kindKeys[kind.currentIndex], value.text, root.targetKeys[target.currentIndex]);
                     if (root.sourceInput) {
-                        if (accepted)
+                        if (accepted) {
                             value.clear();
+                            if (HopStyle.mobile) ruleDialog.close();
+                        }
                     } else
                         root.pendingInput = accepted;
                 }
+            }
+            Label {
+                visible: HopStyle.mobile && text.length > 0
+                Layout.fillWidth: true
+                text: root.policy ? root.policy.lastError : ""
+                color: HopStyle.danger
+                textFormat: Text.PlainText
+                wrapMode: Text.Wrap
             }
         }
         FileDialog {
             id: sourceFile
             title: qsTr("Выбрать файл DAT")
             nameFilters: ["DAT (*.dat)", qsTr("Все файлы (*)")]
-            onAccepted: value.text = selectedFile.toString()
+            onAccepted: {
+                value.text = selectedFile.toString()
+                if (HopStyle.mobile) Qt.callLater(function() { ruleDialog.open() })
+            }
+            onRejected: if (HopStyle.mobile) Qt.callLater(function() { ruleDialog.open() })
         }
     }
 }

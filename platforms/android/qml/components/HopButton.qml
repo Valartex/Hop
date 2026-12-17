@@ -11,12 +11,12 @@ Button {
     property bool iconOnly: false
     property string iconName: ""
     property bool isFocusable: true
-    property alias displayText: control.text
+    property string displayText: text
     readonly property string symbol: iconName.length ? iconName : text === "↑" ? "arrow_upward" : text === "↓" ? "arrow_downward" : text === "×" ? "close" : text === "…" ? "more_vert" : ""
     implicitWidth: iconOnly || symbol.length ? 48 : 160
     implicitHeight: Math.max(HopStyle.controlHeight, implicitContentHeight + topPadding + bottomPadding)
     Layout.minimumHeight: implicitHeight
-    flat: iconOnly || symbol.length > 0
+    flat: !emphasized && (iconOnly || symbol.length > 0)
     highlighted: false
     font.family: "Roboto"
     font.pixelSize: 14

@@ -25,6 +25,212 @@ QQuickItem *findItem(QQuickItem *item, const QString &name) {
 class AndroidMaterialTest : public QObject {
     Q_OBJECT
 private slots:
+    void mobileRouteForm_data() {
+        QTest::addColumn<int>("width");
+        QTest::newRow("portrait") << 360;
+        QTest::newRow("landscape") << 840;
+    }
+    void mobileRouteForm() {
+        QFETCH(int, width);
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", false}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 360; height: 700
+    HopRoutesEditor { anchors.fill: parent; policy: null }
+})", QUrl("qrc:/mobile-route-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        window->setWidth(width); window->setHeight(width > 700 ? 360 : 700);
+        auto *dialog = window->findChild<QObject *>("hopRouteEditorDialog"); QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTest::qWait(200);
+        auto *kind = findItem(window->contentItem(), "hopRoutesKind"); QVERIFY(kind);
+        auto *value = findItem(window->contentItem(), "hopRoutesValue"); QVERIFY(value);
+        auto *target = findItem(window->contentItem(), "hopRoutesTarget"); QVERIFY(target);
+        QVERIFY(value->width() >= 240);
+        QVERIFY(std::abs(value->width() - kind->width()) < 2);
+        QVERIFY(target->mapToScene(QPointF()).y() > value->mapToScene(QPointF()).y());
+        QVERIFY(dialog->property("y").toReal() + dialog->property("height").toReal() <= window->height());
+        auto *scroll = findItem(window->contentItem(), "hopRouteFormScroll"); QVERIFY(scroll);
+        auto *footer = qobject_cast<QQuickItem *>(dialog->property("footer").value<QObject *>()); QVERIFY(footer);
+        QVERIFY(scroll->mapRectToScene(scroll->boundingRect()).bottom() <= footer->mapToScene(QPointF()).y() + 1);
+        QCOMPARE(warnings.count(), 0);
+    }
+    void mobileStatistics_data() {
+        QTest::addColumn<bool>("filled");
+        QTest::newRow("empty") << false;
+        QTest::newRow("filled") << true;
+    }
+    void mobileStatistics() {
+        QFETCH(bool, filled);
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", false}});
+        engine.rootContext()->setContextProperty("Filled", filled);
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 360; height: 700
+    QtObject {
+        id: history
+        signal historyChanged()
+        function history(id, period) {
+            const now = Date.now()
+            return {samples: Filled ? [{at:now-20000,latencyMs:90,ok:true},{at:now-10000,latencyMs:150,ok:true}] : [],
+                count:Filled ? 2 : 0, failures:0, minimum:90,average:120,maximum:150,
+                windowStart:now-60000,windowEnd:now}
+        }
+    }
+    HopLocationStatsDialog {
+        objectName:"auditStats"; controller:history; locationId:"example"
+        info: ({name:"Подписка с длинным названием и полным названием локации", protocol:"VLESS / Reality"})
+    }
+})", QUrl("qrc:/mobile-statistics-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        auto *statistics = window->findChild<QObject *>("auditStats"); QVERIFY(statistics);
+        QVERIFY(QMetaObject::invokeMethod(statistics, "open"));
+        QTest::qWait(200);
+        auto *popup = statistics->findChild<QObject *>("hopLocationStatsPopup"); QVERIFY(popup);
+        QVERIFY(popup->property("width").toReal() > 200);
+        QVERIFY(popup->property("x").toReal() + popup->property("width").toReal() <= window->width());
+        QVERIFY(popup->property("y").toReal() + popup->property("height").toReal() <= window->height());
+        auto *close = findItem(window->contentItem(), "hopDialogCloseButton"); QVERIFY(close);
+        const auto bounds = close->mapRectToScene(close->boundingRect());
+        QVERIFY(bounds.bottom() <= window->height() && bounds.right() <= window->width());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, bounds.center().toPoint());
+        QTRY_VERIFY(!statistics->property("visible").toBool());
+        QCOMPARE(warnings.count(), 0);
+    }
+    void phonePolicyFieldsFit() {
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", false}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 360; height: 640
+    HopLocationPolicy { anchors.fill: parent; catalog: null }
+})", QUrl("qrc:/mobile-policy-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        QTest::qWait(150);
+        auto *threshold = findItem(window->contentItem(), "hopLatencyThreshold"); QVERIFY(threshold);
+        auto *duration = findItem(window->contentItem(), "hopLatencyDuration"); QVERIFY(duration);
+        QVERIFY(std::abs(threshold->width() - duration->width()) < 2);
+        QVERIFY(std::abs(threshold->mapToScene(QPointF()).y() - duration->mapToScene(QPointF()).y()) < 2);
+        QVERIFY(duration->mapRectToScene(duration->boundingRect()).right() <= window->width());
+        QCOMPARE(warnings.count(), 0);
+    }
+    void mobileOrderList_data() {
+        QTest::addColumn<int>("width"); QTest::addColumn<bool>("dark");
+        QTest::newRow("360-light") << 360 << false;
+        QTest::newRow("390-dark") << 390 << true;
+    }
+    void mobileOrderList() {
+        QFETCH(int, width); QFETCH(bool, dark);
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", dark}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 360; height: 640
+    HopOrderTable {
+        objectName: "auditList"; anchors.fill: parent
+        minimumColumnsWidth: 720
+        mobileTitleRole: "value"; mobileSubtitleRoles: ["kind", "target"]
+        columns: [{title:"Приоритет",role:"row",width:100}, {title:"Правило",role:"value",stretch:1}]
+        rows: [{value:"PRIVATE",kind:"GeoIP",target:"Напрямую"},
+               {value:"Длинное название локации и подписки, которое должно переноситься целиком",kind:"AmneziaWG",target:"Через VPN"}]
+    }
+})", QUrl("qrc:/mobile-order-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        window->setWidth(width); QTest::qWait(200);
+        auto *list = findItem(window->contentItem(), "auditList"); QVERIFY(list);
+        QVERIFY(list->property("columnAreaWidth").toReal() <= width);
+        auto *title = findItem(window->contentItem(), "auditListMobileTitle_1"); QVERIFY(title);
+        const auto bounds = title->mapRectToScene(title->boundingRect());
+        QVERIFY(bounds.left() >= 0 && bounds.right() <= width);
+        QVERIFY(title->property("contentHeight").toReal() > 20);
+        auto *menu = findItem(window->contentItem(), "auditListMenu_1"); QVERIFY(menu);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, menu->mapToScene(menu->boundingRect().center()).toPoint());
+        QSignalSpy moves(list, SIGNAL(moveRequested(int,int)));
+        QTRY_VERIFY(findItem(window->contentItem(), "auditListMoveUp_1"));
+        auto *up = findItem(window->contentItem(), "auditListMoveUp_1"); QVERIFY(up->isEnabled());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, up->mapToScene(up->boundingRect().center()).toPoint());
+        QCOMPARE(moves.count(), 1); QCOMPARE(moves.first().at(0).toInt(), 1); QCOMPARE(moves.first().at(1).toInt(), -1);
+        QCOMPARE(warnings.count(), 0);
+    }
+    void dialogFitsKeyboardViewport() {
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", false}});
+        engine.rootContext()->setContextProperty("PageController", QVariantMap{{"imeHeight", 0}, {"safeAreaTopMargin", 24}, {"safeAreaBottomMargin", 0}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import QtQuick.Layouts
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 360; height: 640
+    HopDialog {
+        objectName: "auditDialog"; width: parent.width - 32
+        title: "Добавление нового правила"; standardButtons: Dialog.Ok | Dialog.Cancel
+        ScrollView {
+            id: scroll; width: parent.width; height: Math.min(implicitHeight, parent.height)
+            implicitHeight: fields.implicitHeight; contentWidth: availableWidth; clip: true
+            ColumnLayout {
+                id: fields; width: scroll.availableWidth
+                Repeater { model: 8; HopTextField { Layout.fillWidth: true; placeholderText: "Правило" } }
+            }
+        }
+    }
+})", QUrl("qrc:/mobile-dialog-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        auto *dialog = window->findChild<QObject *>("auditDialog"); QVERIFY(dialog);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
+        QTest::qWait(200);
+        engine.rootContext()->setContextProperty("PageController", QVariantMap{{"imeHeight", 300}, {"safeAreaTopMargin", 24}, {"safeAreaBottomMargin", 0}});
+        QTest::qWait(100);
+        QVERIFY(dialog->property("y").toReal() >= 24);
+        QVERIFY(dialog->property("y").toReal() + dialog->property("height").toReal() <= 341);
+        QVERIFY(dialog->property("availableHeight").toReal() > 0);
+        window->setHeight(360);
+        engine.rootContext()->setContextProperty("PageController", QVariantMap{{"imeHeight", 150}, {"safeAreaTopMargin", 24}, {"safeAreaBottomMargin", 0}});
+        QTest::qWait(100);
+        QVERIFY(dialog->property("y").toReal() + dialog->property("height").toReal() <= 211);
+        QVERIFY(dialog->property("availableHeight").toReal() > 0);
+        QCOMPARE(warnings.count(), 0);
+    }
     void phoneLayout_data() {
         QTest::addColumn<int>("width"); QTest::addColumn<bool>("dark"); QTest::addColumn<bool>("empty");
         QTest::newRow("360-light") << 360 << false << false;
@@ -62,9 +268,14 @@ ApplicationWindow {
         healthStatuses: ({a:{state:"reachable",latencyMs:225}})
         serverModel: EmptyDashboard ? null : sample
     }
+    HopCheckBox {
+        visible: false
+        wrapMode: Text.WordWrap
+        text: "Собирать статистику по времени ответа локаций"
+    }
     HopMobileNavigation {
         x: 16; y: 16
-        labels: ["VPN", "Маршруты", "Локации", "Настройки"]
+        labels: ["VPN", "Маршруты", "Локации", "Настройки", "О Hop"]
     }
 })", QUrl("qrc:/android-material-test.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
@@ -113,7 +324,7 @@ ApplicationWindow {
         auto *menuButton = findItem(window->contentItem(), QStringLiteral("hopMobileMenu"));
         QVERIFY(menuButton);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, menuButton->mapToScene(menuButton->boundingRect().center()).toPoint());
-        for (int i = 0; i < 4; ++i) {
+        for (int i = 0; i < 5; ++i) {
             QTRY_VERIFY(findItem(window->contentItem(), QStringLiteral("hopMobileTab_%1").arg(i)));
         }
         QCOMPARE(warnings.count(), 0);

@@ -19,7 +19,9 @@ PageType {
     readonly property bool mobileHop: hopClient && Qt.platform.os === "android"
     readonly property bool mobileHome: mobileHop
         && tabBarStackView.currentItem?.objectName === PageController.getPagePath(PageEnum.PageHome)
-    readonly property var mobileTitles: [qsTr("Подключения"), qsTr("Маршруты"), qsTr("Автопереключение"), qsTr("Настройки")]
+    readonly property bool mobileImport: mobileHop
+        && tabBarStackView.currentItem?.objectName === PageController.getPagePath(PageEnum.PageSetupWizardViewConfig)
+    readonly property var mobileTitles: [qsTr("Подключения"), qsTr("Маршруты"), qsTr("Автопереключение"), qsTr("Настройки"), qsTr("О Hop")]
 
     property int desktopSection: 0
     function openDesktopPage(section, page) {
@@ -97,6 +99,7 @@ PageType {
             }
             if (root.hopClient && page === PageEnum.PageSettingsSplitTunneling) root.desktopSection = 1
             else if (root.hopClient && page === PageEnum.PageHopLocations) root.desktopSection = 2
+            else if (root.hopClient && page === PageEnum.PageSettingsAbout) root.desktopSection = 4
             var pagePath = PageController.getPagePath(page)
 
             if (slide) {
@@ -370,27 +373,31 @@ PageType {
         onLoaded: {
             item.selectedIndex = Qt.binding(function() { return root.desktopSection })
             item.labels = Qt.binding(function() { return root.mobileTitles })
+            item.backNavigation = Qt.binding(function() { return root.mobileImport })
             item.enabled = Qt.binding(function() { return !root.isControlsDisabled && !root.isTabBarDisabled })
         }
         Connections {
             target: mobileNavigation.item
+            function onBackRequested() { PageController.closePage() }
             function onActivated(index) {
-                root.openDesktopPage(index, [PageEnum.PageHome, PageEnum.PageSettingsSplitTunneling, PageEnum.PageHopLocations, PageEnum.PageSettings][index])
+                root.openDesktopPage(index, [PageEnum.PageHome, PageEnum.PageSettingsSplitTunneling, PageEnum.PageHopLocations, PageEnum.PageSettings, PageEnum.PageSettingsAbout][index])
             }
         }
     }
 
     Label {
+        id: mobilePageTitle
         visible: mobileNavigation.visible && !root.mobileHome
         anchors.left: mobileNavigation.right
         anchors.leftMargin: 8
         anchors.right: parent.right
         anchors.rightMargin: 16
         anchors.verticalCenter: mobileNavigation.verticalCenter
-        text: root.mobileTitles[root.desktopSection] || "Hop"
+        text: root.mobileImport ? qsTr("Добавление конфигурации") : root.mobileTitles[root.desktopSection] || "Hop"
         color: HopStyle.text
         font.pixelSize: 22
         font.weight: Font.Medium
+        wrapMode: Text.WordWrap
         Accessible.name: text
     }
 
@@ -399,7 +406,7 @@ PageType {
         objectName: "tabBarStackView"
 
         anchors.top: parent.top
-        anchors.topMargin: mobileNavigation.visible && !root.mobileHome ? 60 : 0
+        anchors.topMargin: mobileNavigation.visible && !root.mobileHome ? Math.max(60, mobilePageTitle.implicitHeight + 24) : 0
         anchors.right: parent.right
         anchors.left: root.desktopHop ? desktopNavigation.right : parent.left
         anchors.bottom: root.mobileHop ? parent.bottom : tabBar.top

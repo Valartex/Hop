@@ -5,7 +5,14 @@ import Style 1.0
 Dialog {
     Material.theme: HopStyle.dark ? Material.Dark : Material.Light
     id: control
-    padding: 24
+    parent: Overlay.overlay
+    readonly property real viewportTop: typeof PageController !== "undefined" ? PageController.safeAreaTopMargin : 0
+    readonly property real viewportBottom: typeof PageController !== "undefined" ? Math.max(PageController.safeAreaBottomMargin, PageController.imeHeight) : 0
+    readonly property real maximumHeight: Math.max(0, (parent ? parent.height : 640) - viewportTop - viewportBottom - 32)
+    x: parent ? (parent.width - width) / 2 : 0
+    y: viewportTop + 16 + (maximumHeight - height) / 2
+    height: Math.min(implicitHeight, maximumHeight)
+    padding: maximumHeight < 240 ? 16 : 24
     font.family: "Roboto"
     font.pixelSize: 14
     Material.roundedScale: Material.ExtraLargeScale
@@ -15,8 +22,8 @@ Dialog {
     header: Item {
         width: control.width
         implicitWidth: 0
-        implicitHeight: titleLabel.contentHeight + 40
-        visible: control.title.length > 0
+        implicitHeight: visible ? titleLabel.contentHeight + 40 : 0
+        visible: control.title.length > 0 && control.maximumHeight >= 240
         Text {
             id: titleLabel
             objectName: "hopDialogTitle"

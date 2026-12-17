@@ -13,14 +13,17 @@ PageType {
         function onImportFinished() { PageController.showBusyIndicator(false); PageController.goToPageHome() }
         function onImportErrorOccurred(error, goToPageHome) { PageController.showBusyIndicator(false) }
     }
+    ScrollView {
+        id: reviewScroll
+        anchors.fill: parent
+        anchors.margins: HopStyle.mobile ? 16 : 20
+        contentWidth: availableWidth
+        clip: true
     ColumnLayout {
-        anchors.top: parent.top
-        anchors.left: parent.left
-        anchors.right: parent.right
-        anchors.margins: 20
+        width: reviewScroll.availableWidth
         spacing: 16
-        Label { text: qsTr("Добавление конфигурации"); font.pixelSize: 22; color: HopStyle.text }
-        Label { text: ImportController.configFileName || qsTr("Ссылка подключения"); textFormat: Text.PlainText; color: HopStyle.muted }
+        Label { visible: !HopStyle.mobile; Layout.fillWidth: true; text: qsTr("Добавление конфигурации"); font.pixelSize: 22; color: HopStyle.text; wrapMode: Text.Wrap }
+        Label { Layout.fillWidth: true; text: ImportController.configFileName || qsTr("Ссылка подключения"); textFormat: Text.PlainText; color: HopStyle.muted; wrapMode: Text.Wrap }
         Label {
             Layout.fillWidth: true
             visible: ImportController.maliciousWarningText.length > 0
@@ -29,14 +32,17 @@ PageType {
             color: HopStyle.danger
             wrapMode: Text.WordWrap
         }
-        HopCheckBox { id: convertWireGuard; visible: ImportController.isNativeWireGuardConfig; text: qsTr("Преобразовать WireGuard в AmneziaWG"); checked: false }
+        HopCheckBox { id: convertWireGuard; Layout.fillWidth: true; visible: ImportController.isNativeWireGuardConfig; text: qsTr("Преобразовать WireGuard в AmneziaWG"); checked: false }
         RowLayout {
+            Layout.fillWidth: true
             spacing: 8
             HopButton {
                 text: qsTr("Добавить")
-                displayText: "+"
+                displayText: HopStyle.mobile ? text : "+"
                 Accessible.name: text
-                iconOnly: true
+                iconOnly: !HopStyle.mobile
+                implicitWidth: HopStyle.mobile ? 112 : 160
+                Layout.fillWidth: HopStyle.mobile
                 ToolTip.visible: hovered
                 ToolTip.text: text
                 emphasized: true
@@ -46,7 +52,8 @@ PageType {
                     ImportController.importConfig()
                 }
             }
-            HopButton { text: qsTr("Отмена"); onClicked: PageController.goToPageHome() }
+            HopButton { text: qsTr("Отмена"); implicitWidth: HopStyle.mobile ? 112 : 160; Layout.fillWidth: HopStyle.mobile; onClicked: PageController.goToPageHome() }
         }
+    }
     }
 }

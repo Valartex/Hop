@@ -67,7 +67,8 @@ target_include_directories(test_common PUBLIC
 
 if(NOT ANDROID)
     qt6_add_resources(HOP_MATERIAL_TEST_QRC ${CMAKE_SOURCE_DIR}/platforms/android/material.qrc ${CLIENT_QML_QRC_FILE} ${CMAKE_CURRENT_SOURCE_DIR}/../images/images.qrc)
-    add_executable(test_android_material testAndroidMaterial.cpp ${HOP_MATERIAL_TEST_QRC})
+    add_executable(test_android_material testAndroidMaterial.cpp
+        ../ui/models/hopLocationListModel.cpp ../ui/models/hopLocationListModel.h ${HOP_MATERIAL_TEST_QRC})
     set_property(TARGET test_android_material PROPERTY HOP_SKIP_RUNTIME_COPY TRUE)
     target_link_libraries(test_android_material PRIVATE Qt6::Test Qt6::Quick Qt6::QuickControls2)
     add_test(NAME HopAndroidMaterial COMMAND test_android_material)

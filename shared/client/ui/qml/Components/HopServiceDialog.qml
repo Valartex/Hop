@@ -18,11 +18,19 @@ HopDialog {
         textFormat: Text.PlainText
         wrapMode: Text.Wrap
     }
-    ColumnLayout {
+    ScrollView {
+        id: detailsScroll
         width: parent.width
+        height: Math.min(implicitHeight, parent.height)
+        implicitHeight: details.implicitHeight
+        contentWidth: availableWidth
+        clip: true
+    ColumnLayout {
+        id: details
+        width: detailsScroll.availableWidth
         spacing: 12
         GridLayout {
-            columns: 2
+            columns: HopStyle.mobile ? 1 : 2
             columnSpacing: 24
             rowSpacing: 10
             Layout.fillWidth: true
@@ -62,16 +70,18 @@ HopDialog {
             wrapMode: Text.WordWrap
         }
     }
+    }
     footer: DialogButtonBox {
         delegate: HopButton {}
         HopButton {
             text: qsTr("Обновить подписку")
+            implicitWidth: HopStyle.mobile ? Math.min(176, root.width - 136) : 160
             visible: root.info.kind !== "native"
             enabled: !root.busy
             DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
             onClicked: root.refreshRequested()
         }
-        HopButton { text: qsTr("Закрыть"); DialogButtonBox.buttonRole: DialogButtonBox.RejectRole; onClicked: root.close() }
-        background: Rectangle { color: HopStyle.surface }
+        HopButton { text: qsTr("Закрыть"); implicitWidth: HopStyle.mobile ? 80 : 160; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole; onClicked: root.close() }
+        background: Item {}
     }
 }

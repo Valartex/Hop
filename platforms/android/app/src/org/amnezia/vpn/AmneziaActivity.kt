@@ -12,6 +12,7 @@ import android.content.Intent.EXTRA_MIME_TYPES
 import android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.net.VpnService
@@ -300,6 +301,7 @@ class AmneziaActivity : QtActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         hasWindowFocus = hasFocus
+        if (hasFocus) updateSystemBarAppearance()
         Log.d(TAG, "Window focus changed: hasFocus=$hasFocus")
 
         if (!hasFocus) {
@@ -433,11 +435,6 @@ class AmneziaActivity : QtActivity() {
                 navigationBarColor = android.graphics.Color.TRANSPARENT
             }
 
-            WindowInsetsControllerCompat(window, window.decorView).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
-            }
-
             // Workaround for Android 14 (API 34+) IME adjustResize bug
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 setupImeInsetsListener()
@@ -448,10 +445,26 @@ class AmneziaActivity : QtActivity() {
                 statusBarColor = getColor(R.color.black)
             }
 
-            WindowInsetsControllerCompat(window, window.decorView).apply {
-                isAppearanceLightStatusBars = false
-                isAppearanceLightNavigationBars = false
-            }
+        }
+        updateSystemBarAppearance()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updateSystemBarAppearance()
+    }
+
+    private fun updateSystemBarAppearance() {
+        val light = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK != Configuration.UI_MODE_NIGHT_YES
+        // Цвет системных значков должен соответствовать фону текущей темы Hop.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val background = if (light) 0xFFF4FBF8.toInt() else 0xFF0F1514.toInt()
+            window.statusBarColor = background
+            window.navigationBarColor = background
+        }
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
 

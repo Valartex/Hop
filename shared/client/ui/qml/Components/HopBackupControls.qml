@@ -48,8 +48,8 @@ ColumnLayout {
     HopDialog {
         id: restoreConfirm
         title: qsTr("Восстановить настройки?")
-        anchors.centerIn: parent
-        width: Math.min(420, root.width - 32)
+        anchors.centerIn: HopStyle.mobile ? null : parent
+        width: Math.min(420, HopStyle.mobile && parent ? parent.width - 32 : root.width - 32)
         standardButtons: Dialog.Ok | Dialog.Cancel
         Label {
             width: parent.width

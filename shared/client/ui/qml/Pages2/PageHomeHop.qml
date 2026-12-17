@@ -61,6 +61,7 @@ PageType {
     Connections {
         target: root.locationSession
         function onPreparationFailed(message) { PageController.showErrorMessage(message) }
+        function onNetworkSwitchUnavailable(message) { PageController.showNotificationMessage(message) }
     }
 
     HopDashboard {
@@ -96,7 +97,8 @@ PageType {
         splitTunnelingEnabled: typeof RoutingPolicy !== "undefined" ? RoutingPolicy.enabled : IpSplitTunnelingController.isSplitTunnelingEnabled
                                || AppSplitTunnelingController.isSplitTunnelingEnabled
                                || ServersUiController.isDefaultServerDefaultContainerHasSplitTunneling
-        warningText: ServersUiController.defaultServerHasOutdatedAwgContainer
+        warningText: root.locationSession && root.locationSession.networkSwitchWarning
+                     ? root.locationSession.networkSwitchWarning : ServersUiController.defaultServerHasOutdatedAwgContainer
                      ? qsTr("Конфигурация AmneziaWG устарела. Для AmneziaWG 3.1 требуется обновление конфигурации сервера.")
                      : ""
 
@@ -140,7 +142,7 @@ PageType {
         objectName: "hopAddConnectionDialog"
         title: qsTr("Добавить подключение")
         modal: true
-        anchors.centerIn: parent
+        anchors.centerIn: HopStyle.mobile ? null : parent
         width: Math.min(560, root.width - 32)
 
         function selectConfigurationFile(file) {
@@ -164,8 +166,16 @@ PageType {
             }
         }
 
-        ColumnLayout {
+        ScrollView {
+            id: addScroll
             width: parent.width
+            height: Math.min(implicitHeight, parent.height)
+            implicitHeight: addForm.implicitHeight
+            contentWidth: availableWidth
+            clip: true
+        ColumnLayout {
+            id: addForm
+            width: addScroll.availableWidth
             spacing: 12
             Label {
                 text: qsTr("Ссылка подписки или ключ конфигурации")
@@ -194,14 +204,17 @@ PageType {
                 wrapMode: Text.WordWrap
                 Layout.fillWidth: true
             }
-            RowLayout {
+            GridLayout {
+                columns: HopStyle.mobile ? 1 : 2
                 Layout.fillWidth: true
-                spacing: 8
+                columnSpacing: 8
+                rowSpacing: 8
                 HopTextField {
                     id: configurationFile
                     objectName: "hopConfigurationFile"
                     Layout.fillWidth: true
                     Layout.minimumWidth: 0
+                    visible: !HopStyle.mobile
                     placeholderText: qsTr("Путь к файлу")
                     enabled: !HttpSubscriptions.busy
                     onTextEdited: {
@@ -212,18 +225,32 @@ PageType {
                 HopButton {
                     objectName: "hopChooseConfigurationFile"
                     text: qsTr("Выбрать файл…")
+                    Layout.fillWidth: HopStyle.mobile
                     enabled: !HttpSubscriptions.busy
                     onClicked: Qt.callLater(function() {
                         const file = SystemController.getFileName(qsTr("Открыть конфигурацию"), "Config files (*.vpn *.conf *.json *.ovpn)")
                         addDialog.selectConfigurationFile(file)
+                        if (HopStyle.mobile) Qt.callLater(function() { addDialog.open() })
                     })
+                }
+                Label {
+                    Layout.fillWidth: true
+                    visible: HopStyle.mobile && configurationFile.text.length > 0
+                    text: configurationFile.text.length ? SystemController.getFileDisplayName(configurationFile.text) : ""
+                    textFormat: Text.PlainText
+                    color: HopStyle.text
+                    wrapMode: Text.Wrap
                 }
             }
         }
+        }
 
         footer: DialogButtonBox {
+            background: Item {}
             HopButton {
                 text: qsTr("Добавить")
+                implicitWidth: HopStyle.mobile ? 112 : 160
+                emphasized: HopStyle.mobile
                 objectName: "hopSubscriptionAdd"
                 Accessible.name: text
                 ToolTip.visible: hovered
@@ -234,6 +261,7 @@ PageType {
             }
             HopButton {
                 text: qsTr("Отмена")
+                implicitWidth: HopStyle.mobile ? 112 : 160
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
         }
@@ -257,7 +285,7 @@ PageType {
     HopServiceDialog {
         id: serviceDialog
         property string currentId: ""
-        anchors.centerIn: parent
+        anchors.centerIn: HopStyle.mobile ? null : parent
         catalogState: root.locationSession ? root.locationSession.catalogStatuses[info.serverId] || ({}) : ({})
         busy: HttpSubscriptions.busy || (root.locationSession && root.locationSession.refreshing)
         onRefreshRequested: if (root.actions && !root.actions.refreshService(currentId)) PageController.showErrorMessage(root.actions.lastError)
@@ -270,7 +298,7 @@ PageType {
         property string serviceName: ""
         title: qsTr("Удалить подписку?")
         modal: true
-        anchors.centerIn: parent
+        anchors.centerIn: HopStyle.mobile ? null : parent
         width: Math.min(460, root.width - 32)
         Label {
             width: parent.width
@@ -281,8 +309,9 @@ PageType {
             wrapMode: Text.WordWrap
         }
         footer: DialogButtonBox {
-            HopButton { objectName: "hopConfirmRemoveService"; text: qsTr("Удалить"); DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
-            HopButton { text: qsTr("Отмена"); DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
+            background: Item {}
+            HopButton { objectName: "hopConfirmRemoveService"; text: qsTr("Удалить"); implicitWidth: HopStyle.mobile ? 112 : 160; emphasized: HopStyle.mobile; emphasisColor: HopStyle.danger; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
+            HopButton { text: qsTr("Отмена"); implicitWidth: HopStyle.mobile ? 112 : 160; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
         }
         onAccepted: if (root.actions && !root.actions.removeService(serviceId)) PageController.showErrorMessage(root.actions.lastError)
     }

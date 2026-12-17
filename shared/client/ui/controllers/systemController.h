@@ -17,6 +17,7 @@ public:
     static bool readFile(const QString &fileName, QString &data);
 
 public slots:
+    QString getFileDisplayName(const QString &fileName);
     QString getFileName(const QString &acceptLabel, const QString &nameFilter, const QString &selectedFile = "",
                         const bool isSaveMode = false, const QString &defaultSuffix = "");
 

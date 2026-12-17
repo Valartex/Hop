@@ -102,10 +102,12 @@ PageType {
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: HopStyle.muted
-                        text: qsTr("При автовыборе: Wi-Fi — обычные локации, мобильная сеть — обход белых списков. Учитываются порядок и исключения автопула. Если подходящих локаций нет, сохраняется текущая.")
+                        text: qsTr("При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.")
                     }
                     HopComboBox {
+                        id: restrictedMode
                         objectName: "hopRestrictedNetworkMode"
+                        visible: !root.locations || !root.locations.switchOnNetworkChange || root.locations.mode < 2
                         Layout.fillWidth: true
                         model: [qsTr("Обычное подключение"), qsTr("Только профили обхода белых списков"), qsTr("Автоматически при недоступности")]
                         currentIndex: root.locations ? root.locations.restrictedMode : 0
@@ -113,10 +115,13 @@ PageType {
                         onActivated: if (root.locations) root.locations.restrictedMode = currentIndex
                     }
                     Label {
+                        visible: restrictedMode.visible
                         Layout.fillWidth: true
                         wrapMode: Text.WordWrap
                         color: HopStyle.muted
-                        text: qsTr("Отметьте профили обхода в меню локации. Автоматический режим попробует их после обычных локаций из пула.")
+                        text: root.locations && root.locations.restrictedMode === 2
+                            ? qsTr("Сначала обычные локации, затем отмеченные профили обхода из автопула.")
+                            : qsTr("Профили обхода отмечаются в меню локации.")
                     }
                     HopButton {
                         Layout.fillWidth: true
@@ -176,16 +181,6 @@ PageType {
                             onActivated: if (root.preferences) root.preferences.healthMinutes = currentValue
                         }
                     }
-                }
-            }
-            HopSettingsGroup {
-                title: qsTr("О Hop")
-                visible: Qt.platform.os === "android"
-                Layout.fillWidth: true
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 10
-                    HopButton { Layout.fillWidth: true; visible: Qt.platform.os === "android"; text: qsTr("О Hop"); onClicked: PageController.goToPage(PageEnum.PageSettingsAbout) }
                 }
             }
             HopSettingsGroup {

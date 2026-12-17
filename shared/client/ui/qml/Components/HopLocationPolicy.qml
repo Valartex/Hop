@@ -24,21 +24,26 @@ ColumnLayout {
         onActivated: if (root.catalog)
             root.catalog.mode = root.modeValues[currentIndex]
     }
-    ColumnLayout {
+    GridLayout {
+        columns: HopStyle.mobile && root.width >= 320 ? 2 : 1
         Layout.alignment: Qt.AlignLeft
-        Layout.fillWidth: false
-        Layout.preferredWidth: Math.min(HopStyle.settingsControlWidth, root.width)
+        Layout.fillWidth: HopStyle.mobile
+        Layout.preferredWidth: HopStyle.mobile ? root.width : Math.min(HopStyle.settingsControlWidth, root.width)
         Layout.maximumWidth: root.width
         Layout.fillHeight: false
-        spacing: 12
+        columnSpacing: 12
+        rowSpacing: 12
         ColumnLayout {
             objectName: "hopLatencyThresholdGroup"
+            Layout.preferredWidth: HopStyle.mobile ? (root.width - 12) / 2 : -1
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
             spacing: 6
             PolicyLabel {
+                id: thresholdCaption
                 objectName: "hopLatencyThresholdLabel"
+                Layout.preferredHeight: HopStyle.mobile ? Math.max(thresholdCaption.implicitHeight, durationCaption.implicitHeight) : -1
                 text: qsTr("Задержка ответа, мс")
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -61,12 +66,15 @@ ColumnLayout {
         }
         ColumnLayout {
             objectName: "hopLatencyDurationGroup"
+            Layout.preferredWidth: HopStyle.mobile ? (root.width - 12) / 2 : -1
             Layout.fillWidth: true
             Layout.minimumWidth: 0
             Layout.alignment: Qt.AlignTop
             spacing: 6
             PolicyLabel {
+                id: durationCaption
                 objectName: "hopLatencyDurationLabel"
+                Layout.preferredHeight: HopStyle.mobile ? Math.max(thresholdCaption.implicitHeight, durationCaption.implicitHeight) : -1
                 text: qsTr("Длительность задержки, с")
                 Layout.fillWidth: true
                 wrapMode: Text.WordWrap
@@ -95,16 +103,18 @@ ColumnLayout {
         Layout.fillWidth: true
         Layout.fillHeight: !HopStyle.mobile
         rows: root.catalog ? root.catalog.priorities : []
+        mobileTitleRole: "locationName"
+        mobileSubtitleRoles: ["serviceName"]
         columns: [
             {
-                title: qsTr("Приоритет"),
+                title: HopStyle.mobile ? qsTr("№") : qsTr("Приоритет"),
                 role: "row",
-                width: 100
+                width: HopStyle.mobile ? 44 : 100
             },
             {
                 title: qsTr("Подписка"),
                 role: "serviceName",
-                width: root.width < 600 ? 140 : 220
+                width: HopStyle.mobile ? 104 : root.width < 600 ? 140 : 220
             },
             {
                 title: qsTr("Локация или страна"),
@@ -122,8 +132,14 @@ ColumnLayout {
             root.catalog.removePriority(row);
         }
     }
+    PolicyLabel {
+        visible: HopStyle.mobile && root.usesPool
+        Layout.fillWidth: true
+        text: qsTr("Страна для автопула")
+        color: HopStyle.muted
+    }
     GridLayout {
-        columns: root.width < 400 ? 1 : 2
+        columns: 2
         visible: root.usesPool
         Layout.fillWidth: true
         Layout.fillHeight: false

@@ -8,25 +8,35 @@ ToolButton {
     objectName: "hopMobileMenu"
     property int selectedIndex: 0
     property var labels: []
+    property bool backNavigation: false
     signal activated(int index)
+    signal backRequested()
 
     Material.theme: HopStyle.dark ? Material.Dark : Material.Light
     Material.accent: HopStyle.accent
     implicitWidth: HopStyle.controlHeight
     implicitHeight: HopStyle.controlHeight
-    text: qsTr("Меню навигации")
+    text: backNavigation ? qsTr("Назад") : qsTr("Меню навигации")
     Accessible.name: text
     Accessible.description: root.labels[root.selectedIndex] || ""
-    onClicked: navigation.popup(root, 0, root.height)
+    onClicked: backNavigation ? root.backRequested() : navigation.popup(root, 0, root.height)
 
     contentItem: Item {
         Column {
+            visible: !root.backNavigation
             anchors.centerIn: parent
             spacing: 4
             Repeater {
                 model: 3
                 Rectangle { width: 18; height: 2; radius: 1; color: HopStyle.text }
             }
+        }
+        Label {
+            anchors.centerIn: parent
+            visible: root.backNavigation
+            text: "‹"
+            color: HopStyle.text
+            font.pixelSize: 32
         }
     }
 
@@ -43,7 +53,13 @@ ToolButton {
                 objectName: "hopMobileTab_" + index
                 text: modelData
                 highlighted: index === root.selectedIndex
-                icon.source: "qrc:/images/hop/material/" + ["vpn_key", "route", "public", "settings"][index] + ".svg"
+                icon.source: [
+                    "qrc:/images/hop/material/vpn_key.svg",
+                    "qrc:/images/hop/material/route.svg",
+                    "qrc:/images/hop/material/public.svg",
+                    "qrc:/images/hop/material/settings.svg",
+                    "qrc:/images/controls/info.svg"
+                ][index]
                 icon.width: 24
                 icon.height: 24
                 icon.color: highlighted ? HopStyle.accent : HopStyle.muted

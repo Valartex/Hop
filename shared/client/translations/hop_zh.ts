@@ -1162,6 +1162,9 @@
     </context>
     <context>
         <name>PageSettingsHop</name>
+        <message><source>При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.</source><translation>自动选择时，Wi-Fi 使用普通节点，移动网络使用自动池中的绕过配置。</translation></message>
+        <message><source>Профили обхода отмечаются в меню локации.</source><translation>在节点菜单中标记绕过配置。</translation></message>
+        <message><source>Сначала обычные локации, затем отмеченные профили обхода из автопула.</source><translation>先尝试普通节点，再尝试自动池中标记的绕过配置。</translation></message>
         <message>
             <source>Выбирать локацию при смене сети</source>
             <translation>切换网络时选择节点</translation>
@@ -1363,6 +1366,7 @@
     </context>
     <context>
         <name>PageStart</name>
+        <message><source>Добавление конфигурации</source><translation>添加配置</translation></message>
         <message>
             <location filename="../ui/qml/Pages2/PageStart.qml" line="+219" />
             <source>Logging was disabled after 14 days, log files were deleted</source>
@@ -2121,6 +2125,7 @@ Remove the server from the app to continue.</source>
     </context>
     <context>
         <name>HopOrderTable</name>
+        <message><source>Действия</source><translation>操作</translation></message>
         <message>
             <source>Выше</source>
             <translation>上移</translation>
@@ -2220,4 +2225,9 @@ Remove the server from the app to continue.</source>
         <translation>检测已停止：已超过总等待时间。请单独检测所需节点。</translation>
     </message>
 </context>
+    <context>
+        <name>HopMobileNavigation</name>
+        <message><source>Назад</source><translation>返回</translation></message>
+        <message><source>Меню навигации</source><translation>导航菜单</translation></message>
+    </context>
 </TS>

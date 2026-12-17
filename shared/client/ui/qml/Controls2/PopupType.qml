@@ -62,8 +62,9 @@ Popup {
 
         anchors.fill: parent
 
-        RowLayout {
+        GridLayout {
             id: content
+            columns: root.mobileHop ? 1 : 2
 
             anchors.fill: parent
             anchors.leftMargin: 16
@@ -72,6 +73,9 @@ Popup {
             CaptionTextType {
                 horizontalAlignment: Text.AlignLeft
                 Layout.fillWidth: true
+                font.family: root.mobileHop ? "Roboto" : root.desktopHop ? "Segoe UI" : "PT Root UI VF"
+                font.pixelSize: root.mobileHop ? 14 : 13
+                lineHeight: (root.mobileHop ? 20 : 16) + LanguageUiController.getLineHeightAppend()
 
                 onLinkActivated: function(link) {
                     Qt.openUrlExternally(LanguageUiController.getCurrentDocsUrl(link))
@@ -91,6 +95,8 @@ Popup {
             BasicButtonType {
                 id: closeButton
                 visible: closeButtonVisible
+                Layout.alignment: Qt.AlignRight
+                Layout.preferredWidth: root.mobileHop ? 104 : -1
 
                 implicitHeight: root.mobileHop ? HopStyle.controlHeight : 32
 
