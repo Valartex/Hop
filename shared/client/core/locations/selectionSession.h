@@ -64,6 +64,7 @@ private:
     void beginNext();
     void openNext();
     void failed(const QString &reason);
+    void suspendForReselection(const QString &reason);
     void setState(State state, const QString &message);
     void armHealth();
     LocationCatalog *m_catalog;

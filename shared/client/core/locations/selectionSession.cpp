@@ -28,7 +28,7 @@ SelectionSession::SelectionSession(LocationCatalog *catalog, Timing timing, QObj
             return;
         }
         if (m_running && m_state == Healthy && m_catalog->automatic()
-            && !allowedCandidates().contains(m_active)) { failed(tr("Локация исключена из автопула")); }
+            && !allowedCandidates().contains(m_active)) { suspendForReselection(tr("Локация исключена из автопула")); }
     });
     connect(&m_healthTimer, &QTimer::timeout, this, [this]() {
         if (m_running && (m_state == Healthy || m_state == Verifying)) { emit healthRequested(m_active, token()); }
@@ -274,7 +274,7 @@ void SelectionSession::transportConnected(const QString &value)
 {
     if (!m_running || value != token() || m_state != Preparing) { return; }
     if (m_catalog->automatic() && !allowedCandidates().contains(m_active)) {
-        failed(tr("Локация исключена из автопула")); return;
+        suspendForReselection(tr("Локация исключена из автопула")); return;
     }
     setState(Verifying, tr("Проверка связи через туннель"));
     emit healthRequested(m_active, token());
@@ -334,7 +334,7 @@ void SelectionSession::healthResult(const QString &value, bool healthy, bool onl
     }
     if (healthy) {
         if (m_catalog->automatic() && !allowedCandidates().contains(m_active)) {
-            failed(tr("Локация исключена из автопула")); return;
+            suspendForReselection(tr("Локация исключена из автопула")); return;
         }
         m_failures = 0; m_retryRound = 0; m_attempted.clear(); m_attemptTimer.stop();
         m_badLatency.invalidate();
@@ -350,10 +350,14 @@ void SelectionSession::healthResult(const QString &value, bool healthy, bool onl
 }
 void SelectionSession::failed(const QString &reason)
 {
+    emit locationHealth(m_active, QStringLiteral("unreachable"));
+    suspendForReselection(reason);
+}
+void SelectionSession::suspendForReselection(const QString &reason)
+{
     m_attemptTimer.stop(); m_healthTimer.stop();
     m_attempted.insert(m_active);
     if (!m_networkOnline) { m_attempted.remove(m_active); m_preferred = m_active; }
-    emit locationHealth(m_active, QStringLiteral("unreachable"));
     ++m_generation;
     setState(Suspending, reason);
     emit suspendRequested(token());

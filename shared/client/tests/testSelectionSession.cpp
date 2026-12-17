@@ -718,6 +718,37 @@ private slots:
         QCOMPARE(session.activeId(), QStringLiteral("b"));
     }
 
+    void removingActiveLocationSelectsNextEligibleWithoutHealthFailure()
+    {
+        SecureQSettings settings("Hop-Pool-Removal-" + QUuid::createUuid().toString(), "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        servers.addServer("c", servers.nativeConfig("a")->toJson(), serverConfigUtils::ConfigType::Native);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.toggleLocation("c");
+        catalog.setRestrictedLocation("b", true); catalog.setSwitchOnNetworkChange(true);
+        catalog.setMode(hop::LocationCatalog::Automatic);
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
+        QSignalSpy health(&session, &hop::SelectionSession::locationHealth);
+        session.start(); session.transportConnected(session.token()); session.healthResult(session.token(), true);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        health.clear();
+        const auto previousToken = session.token();
+        QVERIFY(catalog.removePriority(0));
+        QCOMPARE(suspends.count(), 1);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        session.healthResult(previousToken, true);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2);
+        QCOMPARE(session.activeId(), QStringLiteral("c"));
+        session.transportConnected(session.token()); session.healthResult(session.token(), true);
+        QCOMPARE(session.state(), hop::SelectionSession::Healthy);
+        for (const auto &sample : health) QVERIFY(sample.at(1).toString() != QStringLiteral("unreachable"));
+        QCOMPARE(catalog.priorities().size(), 2);
+    }
     void poolEditsKeepWorkingLocationUnlessExcluded()
     {
         SecureQSettings settings("Hop-Selection-" + QUuid::createUuid().toString(), "memory", nullptr, true, false);

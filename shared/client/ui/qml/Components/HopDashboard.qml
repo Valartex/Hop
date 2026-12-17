@@ -100,6 +100,18 @@ Rectangle {
     }
 
     component ActionButton: HopButton {}
+    component ServiceChevron: Shape {
+        property bool expanded: false
+        width: 12; height: 12
+        rotation: expanded ? 90 : 0
+        ShapePath {
+            strokeColor: root.textColor; strokeWidth: 1.5; fillColor: "transparent"
+            capStyle: ShapePath.RoundCap; joinStyle: ShapePath.RoundJoin
+            PathMove { x: 4; y: 2 }
+            PathLine { x: 8; y: 6 }
+            PathLine { x: 4; y: 10 }
+        }
+    }
 
     ColumnLayout {
         anchors.fill: parent
@@ -399,6 +411,8 @@ Rectangle {
                         latencyMs: -1
                     })
                 readonly property var marks: root.locationMarks[serverId] || ({})
+                readonly property bool poolMember: root.locationsAvailable && !marks.excluded && !!marks.automaticMember
+                readonly property string poolDescription: marks.allLocations ? qsTr("Автовыбор") : qsTr("Автопул · приоритет %1").arg(marks.priority || 0)
                 readonly property bool canSelect: !root.selectionLocked && !isSubscriptionExpired && marks.available !== false
 
                 width: ListView.view.width - servers.scrollWidth
@@ -444,12 +458,13 @@ Rectangle {
                             RowLayout {
                                 id: serviceContent
                                 anchors.fill: parent
-                                anchors.leftMargin: HopStyle.mobile ? 4 : 12
+                                anchors.leftMargin: 12
                                 anchors.rightMargin: HopStyle.mobile ? 4 : 12
                                 spacing: HopStyle.mobile ? 2 : 10
                                 HopButton {
                                     id: serviceToggle
                                     objectName: "hopServiceToggle_" + serviceSection.section
+                                    visible: !HopStyle.mobile
                                     background: Rectangle {
                                         radius: HopStyle.radius
                                         color: "transparent"
@@ -462,31 +477,10 @@ Rectangle {
                                     Layout.alignment: Qt.AlignVCenter
                                     text: "›"
                                     contentItem: Item {
-                                        Shape {
+                                        ServiceChevron {
                                             objectName: "hopServiceChevron_" + serviceSection.section
                                             anchors.centerIn: parent
-                                            width: 12
-                                            height: 12
-                                            rotation: serviceSection.expanded ? 90 : 0
-                                            ShapePath {
-                                                strokeColor: root.textColor
-                                                strokeWidth: 1.5
-                                                fillColor: "transparent"
-                                                capStyle: ShapePath.RoundCap
-                                                joinStyle: ShapePath.RoundJoin
-                                                PathMove {
-                                                    x: 4
-                                                    y: 2
-                                                }
-                                                PathLine {
-                                                    x: 8
-                                                    y: 6
-                                                }
-                                                PathLine {
-                                                    x: 4
-                                                    y: 10
-                                                }
-                                            }
+                                            expanded: serviceSection.expanded
                                         }
                                     }
                                     Accessible.name: (serviceSection.expanded ? qsTr("Свернуть %1") : qsTr("Развернуть %1")).arg(root.serviceNames[serviceSection.section] || serviceSection.section)
@@ -494,9 +488,11 @@ Rectangle {
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
-                                    Layout.fillHeight: HopStyle.mobile
+                                    Layout.minimumWidth: 0
+                                    Layout.alignment: Qt.AlignVCenter
                                     spacing: 3
                                     Label {
+                                        objectName: "hopServiceTitle_" + serviceSection.section
                                         Layout.fillWidth: true
                                         text: root.serviceNames[serviceSection.section] || serviceSection.section
                                         textFormat: Text.PlainText
@@ -522,6 +518,25 @@ Rectangle {
                                         HoverHandler {
                                             id: statusHover
                                         }
+                                    }
+                                }
+                                Item {
+                                    visible: HopStyle.mobile
+                                    Layout.preferredWidth: 16; Layout.preferredHeight: 48
+                                    Accessible.ignored: true
+                                    ServiceChevron { anchors.centerIn: parent; expanded: serviceSection.expanded }
+                                }
+                                HopDragHandle {
+                                    objectName: "hopServiceDrag_" + serviceSection.section
+                                    visible: HopStyle.mobile && root.serviceOrder.length > 1
+                                    enabled: serviceReorder.enabled
+                                    onStarted: function(sceneY) { serviceCard.swipe.close(); serviceReorder.begin(root.serviceOrder.indexOf(serviceSection.section), sceneY); }
+                                    onMoved: function(sceneY) { serviceReorder.update(sceneY); }
+                                    onFinished: serviceReorder.finish()
+                                    onCanceled: serviceReorder.cancel()
+                                    onStepRequested: function(delta) {
+                                        const next = root.serviceOrder.indexOf(serviceSection.section) + delta;
+                                        if (next >= 0 && next < root.serviceOrder.length) root.serviceMoveRequested(serviceSection.section, next);
                                     }
                                 }
                                 HopButton {
@@ -571,19 +586,6 @@ Rectangle {
                                         }
                                     }
                                 }
-                                HopDragHandle {
-                                    objectName: "hopServiceDrag_" + serviceSection.section
-                                    visible: HopStyle.mobile && root.serviceOrder.length > 1
-                                    enabled: serviceReorder.enabled
-                                    onStarted: function(sceneY) { serviceCard.swipe.close(); serviceReorder.begin(root.serviceOrder.indexOf(serviceSection.section), sceneY); }
-                                    onMoved: function(sceneY) { serviceReorder.update(sceneY); }
-                                    onFinished: serviceReorder.finish()
-                                    onCanceled: serviceReorder.cancel()
-                                    onStepRequested: function(delta) {
-                                        const next = root.serviceOrder.indexOf(serviceSection.section) + delta;
-                                        if (next >= 0 && next < root.serviceOrder.length) root.serviceMoveRequested(serviceSection.section, next);
-                                    }
-                                }
                             }
                         }
                     }
@@ -607,20 +609,14 @@ Rectangle {
                     color: root.lineColor
                     opacity: 0.24
                 }
-                Rectangle {
-                    visible: false
-                    width: 3
-                    height: parent.height
-                    color: root.accentColor
-                }
-
                 Loader {
                     id: serverContent
                     anchors.fill: parent
                     active: !serverRow.serviceHeader
-                    anchors.margins: HopStyle.mobile ? 4 : 12
+                    anchors.margins: HopStyle.mobile ? 2 : 12
                     anchors.leftMargin: 12
-                    anchors.bottomMargin: HopStyle.mobile ? 4 : 20
+                    anchors.rightMargin: HopStyle.mobile ? 4 : 12
+                    anchors.bottomMargin: HopStyle.mobile ? 2 : 20
                     sourceComponent: RowLayout {
                         spacing: HopStyle.mobile ? 4 : 10
 
@@ -637,7 +633,10 @@ Rectangle {
 
                         ColumnLayout {
                             Layout.fillWidth: true
-                            Layout.fillHeight: HopStyle.mobile
+                            Layout.minimumWidth: 0
+                            Layout.alignment: Qt.AlignVCenter
+                            Layout.topMargin: HopStyle.mobile ? 4 : 0
+                            Layout.bottomMargin: HopStyle.mobile ? 4 : 0
                             spacing: HopStyle.mobile ? 2 : 5
                             Accessible.ignored: !HopStyle.mobile
                             Accessible.role: Accessible.RadioButton
@@ -651,6 +650,7 @@ Rectangle {
                                 onTapped: root.selectRequested(serverRow.sourceIndex)
                             }
                             Label {
+                                objectName: "hopLocationTitle_" + serverRow.serverId
                                 Layout.fillWidth: true
                                 text: serverRow.marks.serviceName && serverRow.name.startsWith(serverRow.marks.serviceName + " · ") ? serverRow.name.substring(serverRow.marks.serviceName.length + 3) : serverRow.name
                                 textFormat: Text.PlainText
@@ -660,25 +660,43 @@ Rectangle {
                                 wrapMode: HopStyle.mobile ? Text.Wrap : Text.NoWrap
                                 elide: HopStyle.mobile ? Text.ElideNone : Text.ElideRight
                             }
-                            Label {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                readonly property string protocolLabel: serverRow.isSubscriptionExpired ? qsTr("Подписка истекла") : serverRow.marks.available === false ? qsTr("Локация недоступна в этой сборке") : serverRow.isSubscriptionExpiringSoon ? qsTr("Подписка скоро истекает") : serverRow.serverDescription
-                                text: HopStyle.mobile && root.healthAvailable && serverRow.health.state !== "unknown" ? [protocolLabel, healthLabel.text].filter(value => value.length).join(" · ") : protocolLabel
-                                textFormat: Text.PlainText
-                                color: serverRow.isSubscriptionExpired || serverRow.isSubscriptionExpiringSoon ? root.accentColor : root.secondaryTextColor
-                                font.pixelSize: 12
-                                wrapMode: HopStyle.mobile ? Text.Wrap : Text.NoWrap
-                                elide: HopStyle.mobile ? Text.ElideNone : Text.ElideRight
+                                Layout.minimumHeight: HopStyle.mobile ? 20 : 0
+                                spacing: 4
+                                Label {
+                                    objectName: "hopLocationMetadata_" + serverRow.serverId
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    readonly property string protocolLabel: serverRow.isSubscriptionExpired ? qsTr("Подписка истекла") : serverRow.marks.available === false ? qsTr("Локация недоступна в этой сборке") : serverRow.isSubscriptionExpiringSoon ? qsTr("Подписка скоро истекает") : serverRow.serverDescription
+                                    text: HopStyle.mobile && root.healthAvailable && serverRow.health.state !== "unknown" ? [protocolLabel, healthLabel.text].filter(value => value.length).join(" · ") : protocolLabel
+                                    textFormat: Text.PlainText
+                                    color: serverRow.isSubscriptionExpired || serverRow.isSubscriptionExpiringSoon ? root.accentColor : root.secondaryTextColor
+                                    font.pixelSize: 12
+                                    wrapMode: HopStyle.mobile ? Text.Wrap : Text.NoWrap
+                                    elide: HopStyle.mobile ? Text.ElideNone : Text.ElideRight
+                                }
+                                HopStatusChip {
+                                    objectName: "hopPoolBadge_" + serverRow.serverId
+                                    visible: HopStyle.mobile && serverRow.poolMember
+                                    compact: true
+                                    text: serverRow.marks.allLocations ? qsTr("Авто") : qsTr("Пул %1").arg(serverRow.marks.priority || 0)
+                                    description: serverRow.poolDescription
+                                }
+                                HopStatusChip {
+                                    objectName: "hopRestrictedBadge_" + serverRow.serverId
+                                    visible: HopStyle.mobile && serverRow.marks.restrictedNetwork === true
+                                    compact: true; text: qsTr("БС"); description: qsTr("Обход БС")
+                                }
                             }
                             Label {
-                                visible: root.locationsAvailable && !serverRow.marks.excluded && !!serverRow.marks.automaticMember
-                                text: serverRow.marks.allLocations ? qsTr("Автовыбор") : qsTr("Автопул · приоритет %1").arg(serverRow.marks.priority || 0)
+                                visible: !HopStyle.mobile && serverRow.poolMember
+                                text: serverRow.poolDescription
                                 color: root.accentColor
                                 font.pixelSize: 11
                             }
                             HopStatusChip {
-                                objectName: "hopRestrictedBadge_" + serverRow.serverId
-                                visible: serverRow.marks.restrictedNetwork === true
+                                visible: !HopStyle.mobile && serverRow.marks.restrictedNetwork === true
                                 text: qsTr("Обход БС")
                             }
                         }

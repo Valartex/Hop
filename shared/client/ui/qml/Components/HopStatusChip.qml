@@ -5,8 +5,12 @@ import Style 1.0
 Rectangle {
     id: root
     property string text: ""
-    implicitWidth: caption.implicitWidth + 20
-    implicitHeight: Math.max(24, caption.implicitHeight + 8)
+    property bool compact: false
+    property string description: text
+    implicitWidth: caption.implicitWidth + (compact ? 12 : 20)
+    implicitHeight: Math.max(compact ? 20 : 24, caption.implicitHeight + (compact ? 4 : 8))
+    Accessible.role: Accessible.StaticText
+    Accessible.name: description
     radius: height / 2
     color: HopStyle.mobile ? HopStyle.accentContainer : HopStyle.section
     Label {

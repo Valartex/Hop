@@ -3,6 +3,9 @@
 <TS version="2.1" language="zh_CN" sourcelanguage="ru_RU">
     <context>
         <name>HopDashboard</name>
+        <message><source>Авто</source><translation>自动</translation></message>
+        <message><source>Пул %1</source><translation>池 %1</translation></message>
+        <message><source>БС</source><translation>白名单</translation></message>
         <message><source>Обход БС</source><translation>白名单绕过</translation></message>
         <message><source>Отключите VPN для удаления подписки</source><translation>请先断开 VPN 再删除订阅</translation></message>
         <message>

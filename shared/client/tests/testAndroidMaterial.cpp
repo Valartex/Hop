@@ -32,6 +32,74 @@ void pointerGesture(QQuickWindow *window, QPoint from, QPoint to) {
 class AndroidMaterialTest : public QObject {
     Q_OBJECT
 private slots:
+    void compactLocationMetadata_data() {
+        QTest::addColumn<int>("width"); QTest::addColumn<bool>("dark");
+        QTest::newRow("360-light") << 360 << false;
+        QTest::newRow("390-light") << 390 << false;
+        QTest::newRow("360-dark") << 360 << true;
+        QTest::newRow("390-dark") << 390 << true;
+    }
+    void compactLocationMetadata() {
+        QFETCH(int, width); QFETCH(bool, dark);
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", dark}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible:true; width:390; height:1000
+    ListModel {
+        id: sample
+        ListElement { serverId:"a"; name:"Амстердам"; serviceId:"svc"; serviceName:"BlancVPN"; serverDescription:"VLESS / Reality"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
+        ListElement { serverId:"b"; name:"Нидерланды, Extra"; serviceId:"svc"; serviceName:"BlancVPN"; serverDescription:"VLESS / Reality"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
+        ListElement { serverId:"c"; name:"Локация с достаточно длинным названием для проверки переноса"; serviceId:"long"; serviceName:"Amnezia Premium с длинным названием"; serverDescription:"AmneziaWG 2.0"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
+    }
+    HopDashboard {
+        anchors.fill:parent; selectedServerId:"a"; selectedServerName:"Амстердам"
+        subscriptionCount:2; locationsAvailable:true; healthAvailable:true; serverModel:sample
+        expandedServices: ({svc:true,long:true})
+        serviceNames: ({svc:"BlancVPN",long:"Amnezia Premium с длинным названием"})
+        serviceStatuses: ({svc:{message:"Обновлено 17.12 21:32"},long:{message:"Обновлено 17.12 21:32"}})
+        locationMarks: ({a:{serviceName:"BlancVPN",available:true}, b:{serviceName:"BlancVPN",available:true,automaticMember:true,priority:2,restrictedNetwork:true}, c:{serviceName:"Amnezia Premium",available:true,automaticMember:true,allLocations:true,restrictedNetwork:true}})
+        healthStatuses: ({a:{state:"reachable",latencyMs:225},b:{state:"reachable",latencyMs:225}})
+    }
+})", QUrl("qrc:/compact-metadata-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        window->setWidth(width); QTest::qWait(200);
+        const auto visual = [&](const QString &name) { return findItem(window->contentItem(), name); };
+        auto *plain = visual("hopLocationRow_0"); auto *marked = visual("hopLocationRow_1");
+        QVERIFY(plain && marked); QVERIFY(std::abs(plain->height() - marked->height()) <= 1);
+        auto *title = visual("hopLocationTitle_b"); auto *metadata = visual("hopLocationMetadata_b");
+        auto *pool = visual("hopPoolBadge_b"); auto *bypass = visual("hopRestrictedBadge_b");
+        QVERIFY(title && metadata && pool && bypass);
+        QVERIFY(pool->isVisible() && bypass->isVisible());
+        const auto bounds = [](QQuickItem *item) { return item->mapRectToScene(item->boundingRect()); };
+        QVERIFY(pool->height() <= 22 && bypass->height() <= 22);
+        QVERIFY(pool->width() + bypass->width() <= 100);
+        QVERIFY(std::abs(bounds(metadata).center().y() - bounds(pool).center().y()) <= 1);
+        QVERIFY(bounds(metadata).right() <= bounds(pool).left());
+        QVERIFY(bounds(pool).right() <= bounds(bypass).left());
+        QVERIFY(bounds(bypass).bottom() <= bounds(marked).bottom() - 4);
+        auto *serviceTitle = visual("hopServiceTitle_svc"); QVERIFY(serviceTitle);
+        QVERIFY(std::abs(bounds(serviceTitle).left() - bounds(title).left()) <= 1);
+        auto *serviceAction = visual("hopServiceActions_svc"); auto *locationAction = visual("hopDetailsButton_1");
+        QVERIFY(serviceAction && locationAction);
+        QVERIFY(std::abs(bounds(serviceAction).right() - bounds(locationAction).right()) <= 1);
+        auto *longTitle = visual("hopLocationTitle_c"); auto *longService = visual("hopServiceTitle_long");
+        QVERIFY(longTitle && longService);
+        QVERIFY(!longTitle->property("truncated").toBool() && !longService->property("truncated").toBool());
+        QVERIFY(longTitle->property("contentHeight").toReal() <= longTitle->height() + 1);
+        QVERIFY(longService->property("contentHeight").toReal() <= longService->height() + 1);
+        const auto capture = qEnvironmentVariable("HOP_TEST_CAPTURE_DIR");
+        if (!capture.isEmpty()) window->grabWindow().save(QDir(capture).filePath(QString("compact-%1-%2.png").arg(width).arg(dark ? "dark" : "light")));
+        QCOMPARE(warnings.count(), 0);
+    }
     void reducedMotionAppliesPressedShapeImmediately() {
         QQmlApplicationEngine engine;
         QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
@@ -440,7 +508,7 @@ ApplicationWindow {
         const auto capture = qEnvironmentVariable("HOP_TEST_CAPTURE_DIR");
         if (!capture.isEmpty()) { QVERIFY(window->grabWindow().save(QDir(capture).filePath(QString("material-%1-%2%3.png").arg(width).arg(dark ? "dark" : "light").arg(empty ? "-empty" : "")))); }
         const QStringList names = empty ? QStringList{"hopEmptyAddButton", "hopEmptyRestoreButton", "hopMobileMenu"}
-            : QStringList{"hopConnectButton", "hopAddButton", "hopMobileMenu", "hopServiceToggle_svc"};
+            : QStringList{"hopConnectButton", "hopAddButton", "hopMobileMenu", "hopServiceHeader_svc"};
         for (const auto &name : names) {
             auto *item = findItem(window->contentItem(), name); QVERIFY2(item, qPrintable(name));
             if (name == QStringLiteral("hopConnectButton") || name == QStringLiteral("hopEmptyAddButton")) {
@@ -478,7 +546,7 @@ ApplicationWindow {
             auto *rates = findItem(window->contentItem(), QStringLiteral("hopTrafficRates")); QVERIFY(rates);
             QTRY_VERIFY(rates->isVisible());
             QVERIFY(!rates->property("text").toString().contains(QStringLiteral("—")));
-            auto *toggle = findItem(window->contentItem(), QStringLiteral("hopServiceToggle_svc"));
+            auto *toggle = findItem(window->contentItem(), QStringLiteral("hopServiceTitle_svc"));
             QVERIFY(toggle);
             if (auto *row = findItem(window->contentItem(), QStringLiteral("hopLocationRow_0"))) { QVERIFY(!row->isVisible()); }
             QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, toggle->mapToScene(toggle->boundingRect().center()).toPoint());
