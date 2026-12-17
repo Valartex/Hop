@@ -265,6 +265,7 @@ PageType {
             }
             HopButton {
                 text: qsTr("Отмена")
+                visible: !HopStyle.mobile
                 implicitWidth: HopStyle.mobile ? 112 : 160
                 DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
@@ -315,7 +316,7 @@ PageType {
         footer: DialogButtonBox {
             background: Item {}
             HopButton { objectName: "hopConfirmRemoveService"; text: qsTr("Удалить"); implicitWidth: HopStyle.mobile ? 112 : 160; emphasized: HopStyle.mobile; emphasisColor: HopStyle.danger; DialogButtonBox.buttonRole: DialogButtonBox.AcceptRole }
-            HopButton { text: qsTr("Отмена"); implicitWidth: HopStyle.mobile ? 112 : 160; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
+            HopButton { visible: !HopStyle.mobile; text: qsTr("Отмена"); implicitWidth: HopStyle.mobile ? 112 : 160; DialogButtonBox.buttonRole: DialogButtonBox.RejectRole }
         }
         onAccepted: if (root.actions && !root.actions.removeService(serviceId)) PageController.showErrorMessage(root.actions.lastError)
     }

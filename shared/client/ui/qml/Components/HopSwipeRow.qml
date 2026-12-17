@@ -19,6 +19,8 @@ SwipeDelegate {
     signal blockedRequested(string reason)
     implicitHeight: rowHeight
     padding: 0
+    horizontalPadding: 0
+    verticalPadding: 0
     swipe.enabled: revealEnabled
     function requestRemoval() {
         if (!removalAvailable) { blockedRequested(disabledReason); return; }

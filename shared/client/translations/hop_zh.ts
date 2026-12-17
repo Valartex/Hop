@@ -3,6 +3,11 @@
 <TS version="2.1" language="zh_CN" sourcelanguage="ru_RU">
     <context>
         <name>HopDashboard</name>
+        <message><source>АП</source><translation>自动</translation></message>
+        <message><source>АП: %1</source><translation>自动: %1</translation></message>
+        <message><source>Время ответа: %1 мс</source><translation>响应时间：%1 毫秒</translation></message>
+        <message><source>Время ответа: —</source><translation>响应时间：—</translation></message>
+        <message><source>Нет ответа от сервера</source><translation>服务器无响应</translation></message>
         <message><source>Авто</source><translation>自动</translation></message>
         <message><source>Пул %1</source><translation>池 %1</translation></message>
         <message><source>БС</source><translation>白名单</translation></message>
@@ -1131,6 +1136,7 @@
     </context>
     <context>
         <name>PageImportReviewHop</name>
+        <message><source>Закрыть</source><translation>关闭</translation></message>
         <message>
             <location filename="../ui/qml/Pages2/PageImportReviewHop.qml" line="+22" />
             <source>Добавление конфигурации</source>
@@ -2140,6 +2146,7 @@ Remove the server from the app to continue.</source>
     </context>
     <context>
         <name>HopOrderTable</name>
+        <message><source>БС</source><translation>白名单</translation></message>
         <message><source>Дождитесь завершения операции</source><translation>请等待当前操作完成</translation></message>
         <message><source>Сначала примените или отмените изменение порядка</source><translation>请先应用或取消排序更改</translation></message>
         <message><source>Обход БС</source><translation>白名单绕过</translation></message>

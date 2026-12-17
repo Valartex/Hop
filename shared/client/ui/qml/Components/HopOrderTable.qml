@@ -33,8 +33,8 @@ ColumnLayout {
     signal cellToggled(int row, string role, bool checked)
     spacing: 8
     Layout.minimumWidth: 0
-    Layout.minimumHeight: HopStyle.mobile ? 72 : 164
-    Layout.preferredHeight: HopStyle.mobile ? Math.max(72, Math.min(440, list.contentHeight + 2)) : -1
+    Layout.minimumHeight: HopStyle.mobile ? (count ? 52 : 72) : 164
+    Layout.preferredHeight: HopStyle.mobile ? Math.max(count ? 52 : 72, Math.min(440, list.contentHeight + 2)) : -1
     activeFocusOnTab: true
     Accessible.role: Accessible.Table
     onCountChanged: if (currentIndex >= count)
@@ -187,7 +187,7 @@ ColumnLayout {
                 Layout.fillHeight: true
                 clip: true
                 model: root.rows
-                spacing: HopStyle.mobile ? 8 : 0
+                spacing: HopStyle.mobile ? 2 : 0
                 contentWidth: root.columnAreaWidth
                 flickableDirection: !HopStyle.mobile && root.minimumColumnsWidth > 0 ? Flickable.AutoFlickIfNeeded : Flickable.VerticalFlick
                 currentIndex: root.currentIndex
@@ -206,8 +206,8 @@ ColumnLayout {
                     required property int index
                     objectName: root.objectName + "_row_" + index
                     width: root.columnAreaWidth
-                    height: HopStyle.mobile ? mobileContent.implicitHeight + 20 : root.rowHeight
-                    radius: HopStyle.mobile ? HopStyle.radius : 0
+                    height: HopStyle.mobile ? Math.max(52, mobileContent.implicitHeight + 4) : root.rowHeight
+                    radius: HopStyle.mobile ? 8 : 0
                     color: HopStyle.mobile ? "transparent" : root.currentIndex === index ? HopStyle.section : rowHover.hovered ? HopStyle.hover : index % 2 ? HopStyle.background : HopStyle.surface
                     border.width: !HopStyle.mobile && root.currentIndex === index ? 1 : 0
                     border.color: HopStyle.accent
@@ -293,6 +293,7 @@ ColumnLayout {
                         anchors.fill: parent
                         visible: HopStyle.mobile
                         rowHeight: tableRow.height
+                        cornerRadius: 8
                         raised: root.dragIndex === tableRow.index
                         containerColor: raised || root.currentIndex === tableRow.index ? HopStyle.section : HopStyle.surface
                         revealEnabled: root.dragIndex < 0
@@ -307,40 +308,54 @@ ColumnLayout {
                         ColumnLayout {
                             id: mobileContent
                             visible: HopStyle.mobile
-                            x: 12; y: 10
-                            width: tableRow.width - 24
-                            spacing: 6
+                            x: 12; y: 2
+                            width: tableRow.width - 16
+                            spacing: 2
                             RowLayout {
                                 Layout.fillWidth: true
-                                spacing: 10
+                                spacing: 8
                                 Label {
                                     text: tableRow.index + 1
                                     color: HopStyle.muted
-                                    font.pixelSize: 14
-                                    Layout.minimumWidth: 16
+                                    font.pixelSize: 12
+                                    Layout.minimumWidth: 14
+                                    Layout.alignment: Qt.AlignVCenter
                                 }
                                 ColumnLayout {
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
-                                    spacing: 4
+                                    Layout.alignment: Qt.AlignVCenter
+                                    Layout.topMargin: 4; Layout.bottomMargin: 4
+                                    spacing: 2
                                     Label {
                                         objectName: root.objectName + "MobileTitle_" + tableRow.index
                                         Layout.fillWidth: true
                                         text: tableRow.modelData[root.mobileTitleRole] || ""
                                         textFormat: Text.PlainText
                                         color: HopStyle.text
-                                        font.pixelSize: 16
+                                        font.pixelSize: 15
                                         font.weight: Font.Medium
                                         wrapMode: Text.Wrap
                                     }
-                                    Label {
+                                    RowLayout {
                                         Layout.fillWidth: true
-                                        text: root.mobileSubtitleRoles.map(role => tableRow.modelData[role] || "").filter(value => value.length).join(" · ")
-                                        visible: text.length > 0
-                                        textFormat: Text.PlainText
-                                        color: HopStyle.muted
-                                        font.pixelSize: 14
-                                        wrapMode: Text.Wrap
+                                        Layout.minimumHeight: 20
+                                        spacing: 4
+                                        Label {
+                                            Layout.fillWidth: true
+                                            Layout.minimumWidth: 0
+                                            text: root.mobileSubtitleRoles.map(role => tableRow.modelData[role] || "").filter(value => value.length).join(" · ")
+                                            visible: text.length > 0
+                                            textFormat: Text.PlainText
+                                            color: HopStyle.muted
+                                            font.pixelSize: 12
+                                            wrapMode: Text.Wrap
+                                        }
+                                        HopStatusChip {
+                                            objectName: root.objectName + "Restricted_" + tableRow.index
+                                            visible: root.mobileBadgeRole.length > 0 && tableRow.modelData[root.mobileBadgeRole] === true
+                                            compact: true; text: qsTr("БС"); description: qsTr("Обход БС")
+                                        }
                                     }
                                 }
                                 HopRefreshButton {
@@ -361,31 +376,36 @@ ColumnLayout {
                                     }
                                 }
                             }
-                            HopStatusChip {
-                                objectName: root.objectName + "Restricted_" + tableRow.index
-                                visible: root.mobileBadgeRole.length > 0 && tableRow.modelData[root.mobileBadgeRole] === true
-                                text: qsTr("Обход БС")
-                            }
-                            Loader {
+                            RowLayout {
                                 Layout.fillWidth: true
-                                active: HopStyle.mobile && tableRow.modelData.sourceRule === true && root.mobileCheckboxColumn !== null
-                                sourceComponent: HopCheckBox {
-                                    text: root.mobileCheckboxColumn ? root.mobileCheckboxColumn.title : ""
-                                    checked: Boolean(tableRow.modelData[root.mobileCheckboxColumn.role])
-                                    enabled: root.editingEnabled && root.removalEnabled
-                                    onClicked: {
-                                        root.cellToggled(tableRow.index, root.mobileCheckboxColumn.role, checked)
-                                        checked = Qt.binding(function() { return Boolean(tableRow.modelData[root.mobileCheckboxColumn.role]) })
+                                visible: autoUpdate.active || updateDetails.text.length > 0
+                                spacing: 8
+                                Loader {
+                                    id: autoUpdate
+                                    Layout.preferredWidth: updateDetails.visible ? Math.min(170, mobileContent.width * 0.55) : mobileContent.width
+                                    Layout.minimumWidth: 0
+                                    active: HopStyle.mobile && tableRow.modelData.sourceRule === true && root.mobileCheckboxColumn !== null
+                                    sourceComponent: HopCheckBox {
+                                        text: root.mobileCheckboxColumn ? root.mobileCheckboxColumn.title : ""
+                                        checked: Boolean(tableRow.modelData[root.mobileCheckboxColumn.role])
+                                        enabled: root.editingEnabled && root.removalEnabled
+                                        onClicked: {
+                                            root.cellToggled(tableRow.index, root.mobileCheckboxColumn.role, checked)
+                                            checked = Qt.binding(function() { return Boolean(tableRow.modelData[root.mobileCheckboxColumn.role]) })
+                                        }
                                     }
                                 }
-                            }
-                            Label {
-                                Layout.fillWidth: true
-                                visible: root.mobileDetailRole.length > 0 && text.length > 0
-                                text: tableRow.modelData[root.mobileDetailRole] || ""
-                                color: HopStyle.muted
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
+                                Label {
+                                    id: updateDetails
+                                    Layout.fillWidth: true
+                                    Layout.minimumWidth: 0
+                                    Layout.alignment: Qt.AlignVCenter
+                                    visible: root.mobileDetailRole.length > 0 && text.length > 0
+                                    text: tableRow.modelData[root.mobileDetailRole] || ""
+                                    color: HopStyle.muted
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
+                                }
                             }
                         }
                     }

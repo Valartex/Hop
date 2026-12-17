@@ -4,6 +4,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQmlFileSelector>
+#include <QQmlExpression>
 #include <QQuickItem>
 #include <QQuickStyle>
 #include <QQuickWindow>
@@ -32,6 +33,40 @@ void pointerGesture(QQuickWindow *window, QPoint from, QPoint to) {
 class AndroidMaterialTest : public QObject {
     Q_OBJECT
 private slots:
+    void dialogDismissesWithoutCancelButton() {
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", true}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible:true; width:390; height:844
+    HopDialog {
+        objectName:"dismissDialog"; title:"Добавление подключения"; width:parent.width-32
+        modal:true; standardButtons:Dialog.Ok | Dialog.Cancel
+        Label { text:"Проверка закрытия формы" }
+    }
+})", QUrl("qrc:/dialog-dismiss-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        auto *dialog = window->findChild<QObject *>("dismissDialog"); QVERIFY(dialog);
+        QSignalSpy rejected(dialog, SIGNAL(rejected())); QSignalSpy accepted(dialog, SIGNAL(accepted()));
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open")); QTest::qWait(150);
+        QQmlExpression cancelButton(qmlContext(dialog), dialog, "footer.standardButton(Dialog.Cancel) !== null");
+        const auto hasCancel = cancelButton.evaluate(); QVERIFY(!cancelButton.hasError()); QVERIFY(!hasCancel.toBool());
+        auto *dismiss = findItem(window->contentItem(), "hopDialogDismiss"); QVERIFY(dismiss && dismiss->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, dismiss->mapToScene(dismiss->boundingRect().center()).toPoint());
+        QTRY_COMPARE(rejected.count(), 1); QCOMPARE(accepted.count(), 0);
+        QVERIFY(QMetaObject::invokeMethod(dialog, "open")); QTest::qWait(100);
+        QTest::keyClick(window, Qt::Key_Escape);
+        QTRY_COMPARE(rejected.count(), 2); QCOMPARE(accepted.count(), 0);
+        QCOMPARE(warnings.count(), 0);
+    }
     void compactLocationMetadata_data() {
         QTest::addColumn<int>("width"); QTest::addColumn<bool>("dark");
         QTest::newRow("360-light") << 360 << false;
@@ -59,7 +94,7 @@ ApplicationWindow {
         ListElement { serverId:"c"; name:"Локация с достаточно длинным названием для проверки переноса"; serviceId:"long"; serviceName:"Amnezia Premium с длинным названием"; serverDescription:"AmneziaWG 2.0"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
     }
     HopDashboard {
-        anchors.fill:parent; selectedServerId:"a"; selectedServerName:"Амстердам"
+        anchors.fill:parent; selectedServerId:"a"; selectedServerName:"Амстердам"; connected:true
         subscriptionCount:2; locationsAvailable:true; healthAvailable:true; serverModel:sample
         expandedServices: ({svc:true,long:true})
         serviceNames: ({svc:"BlancVPN",long:"Amnezia Premium с длинным названием"})
@@ -87,10 +122,24 @@ ApplicationWindow {
         QVERIFY(bounds(pool).right() <= bounds(bypass).left());
         QVERIFY(bounds(bypass).bottom() <= bounds(marked).bottom() - 4);
         auto *serviceTitle = visual("hopServiceTitle_svc"); QVERIFY(serviceTitle);
-        QVERIFY(std::abs(bounds(serviceTitle).left() - bounds(title).left()) <= 1);
+        auto *chevron = visual("hopServiceLeadingChevron_svc"); QVERIFY(chevron);
+        QVERIFY(bounds(chevron).right() <= bounds(serviceTitle).left());
+        auto *header = visual("hopServiceHeader_svc"); auto *textBlock = visual("hopServiceTextBlock_svc");
+        auto *handle = visual("hopServiceDrag_svc"); QVERIFY(header && textBlock && handle);
+        for (auto *item : {chevron, textBlock, handle})
+            QVERIFY(std::abs(bounds(item).center().y() - bounds(header).center().y()) <= 1);
+        QCOMPARE(pool->property("text").toString(), QStringLiteral("АП: 2"));
         auto *serviceAction = visual("hopServiceActions_svc"); auto *locationAction = visual("hopDetailsButton_1");
         QVERIFY(serviceAction && locationAction);
         QVERIFY(std::abs(bounds(serviceAction).right() - bounds(locationAction).right()) <= 1);
+        QVERIFY(std::abs(bounds(serviceAction).center().y() - bounds(header).center().y()) <= 1);
+        auto *latency = visual("hopCurrentLatency"); auto *rates = visual("hopTrafficRates");
+        auto *routing = visual("hopRoutingMode"); auto *status = visual("hopConnectionStatus");
+        QVERIFY(latency && rates && routing && status && latency->isVisible());
+        QCOMPARE(latency->property("text").toString(), QStringLiteral("Время ответа: 225 мс"));
+        QVERIFY(!status->property("text").toString().contains(QStringLiteral("Время ответа")));
+        QCOMPARE(latency->property("font").value<QFont>().pixelSize(), routing->property("font").value<QFont>().pixelSize());
+        QVERIFY(bounds(latency).bottom() < bounds(rates).top());
         auto *longTitle = visual("hopLocationTitle_c"); auto *longService = visual("hopServiceTitle_long");
         QVERIFY(longTitle && longService);
         QVERIFY(!longTitle->property("truncated").toBool() && !longService->property("truncated").toBool());
@@ -98,6 +147,10 @@ ApplicationWindow {
         QVERIFY(longService->property("contentHeight").toReal() <= longService->height() + 1);
         const auto capture = qEnvironmentVariable("HOP_TEST_CAPTURE_DIR");
         if (!capture.isEmpty()) window->grabWindow().save(QDir(capture).filePath(QString("compact-%1-%2.png").arg(width).arg(dark ? "dark" : "light")));
+        const auto radius = header->property("cornerRadius").toReal();
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, serviceTitle->mapToScene(serviceTitle->boundingRect().center()).toPoint());
+        QTest::qWait(100);
+        QCOMPARE(header->property("cornerRadius").toReal(), radius);
         QCOMPARE(warnings.count(), 0);
     }
     void reducedMotionAppliesPressedShapeImmediately() {
@@ -153,6 +206,7 @@ ApplicationWindow {
         QTest::qWait(200);
         auto *badge = findItem(window->contentItem(), "hopPriorityListRestricted_0"); QVERIFY(badge && badge->isVisible());
         auto *row = findItem(window->contentItem(), "hopPriorityListSwipe_0"); QVERIFY(row);
+        QVERIFY(row->height() <= 56);
         QCOMPARE(row->property("actionForeground").value<QColor>(), QColor("#ffdad6"));
         const auto from = row->mapToScene(QPointF(row->width() * 0.7, row->height() / 2)).toPoint();
         pointerGesture(window, from, from - QPoint(150, 0));
@@ -363,10 +417,11 @@ ApplicationWindow {
         objectName: "auditList"; Layout.fillWidth: true
         minimumColumnsWidth: 720
         mobileTitleRole: "value"; mobileSubtitleRoles: ["kind", "target"]
-        columns: [{title:"Приоритет",role:"row",width:100}, {title:"Правило",role:"value",stretch:1}]
+        mobileDetailRole:"updated"; hasRefreshAction:true
+        columns: [{title:"Приоритет",role:"row",width:100}, {title:"Правило",role:"value",stretch:1}, {title:"Автообновление",role:"autoUpdate",checkbox:true}]
         rows: [{value:"PRIVATE",kind:"GeoIP",target:"Напрямую"},
                {value:"Длинное название локации и подписки, которое должно переноситься целиком",kind:"AmneziaWG",target:"Через VPN"},
-               {value:"RU",kind:"GeoIP",target:"Напрямую"}]
+               {value:"RU",kind:"GeoIP",target:"Напрямую",sourceRule:true,autoUpdate:true,updated:"Обновлено 17.12 23:50"}]
     }
     Item { Layout.fillHeight: true }
     }
@@ -377,6 +432,19 @@ ApplicationWindow {
         window->setWidth(width); QTest::qWait(200);
         auto *list = findItem(window->contentItem(), "auditList"); QVERIFY(list);
         auto *view = findItem(window->contentItem(), "auditListView"); QVERIFY(view);
+        auto *compactRow = findItem(window->contentItem(), "auditListSwipe_0"); QVERIFY(compactRow);
+        QVERIFY(compactRow->height() <= 56);
+        auto *sourceRow = findItem(window->contentItem(), "auditList_row_2"); QVERIFY(sourceRow);
+        QQuickItem *autoUpdate = nullptr, *details = nullptr;
+        for (auto *item : sourceRow->findChildren<QQuickItem *>()) {
+            if (item->property("text") == QStringLiteral("Автообновление") && item->property("checked").isValid()) autoUpdate = item;
+            if (item->property("text") == QStringLiteral("Обновлено 17.12 23:50")) details = item;
+        }
+        QVERIFY(autoUpdate && details); QVERIFY(sourceRow->height() <= 120);
+        QVERIFY(autoUpdate->mapRectToScene(autoUpdate->boundingRect()).right() <= details->mapRectToScene(details->boundingRect()).left());
+        QSignalSpy toggles(list, SIGNAL(cellToggled(int,QString,bool)));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, autoUpdate->mapToScene(autoUpdate->boundingRect().center()).toPoint());
+        QTRY_COMPARE(toggles.count(), 1); QCOMPARE(toggles.first().at(0).toInt(), 2); QVERIFY(!toggles.first().at(2).toBool());
         QVERIFY(!view->property("interactive").toBool());
         QVERIFY(list->property("columnAreaWidth").toReal() <= width);
         auto *title = findItem(window->contentItem(), "auditListMobileTitle_1"); QVERIFY(title);

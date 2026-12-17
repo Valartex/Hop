@@ -23,7 +23,11 @@ PageType {
         width: reviewScroll.availableWidth
         spacing: 16
         Label { visible: !HopStyle.mobile; Layout.fillWidth: true; text: qsTr("Добавление конфигурации"); font.pixelSize: 22; color: HopStyle.text; wrapMode: Text.Wrap }
-        Label { Layout.fillWidth: true; text: ImportController.configFileName || qsTr("Ссылка подключения"); textFormat: Text.PlainText; color: HopStyle.muted; wrapMode: Text.Wrap }
+        RowLayout {
+            Layout.fillWidth: true
+            Label { Layout.fillWidth: true; text: ImportController.configFileName || qsTr("Ссылка подключения"); textFormat: Text.PlainText; color: HopStyle.muted; wrapMode: Text.Wrap }
+            HopButton { objectName: "hopImportReviewDismiss"; visible: HopStyle.mobile; iconOnly: true; iconName: "close"; text: qsTr("Закрыть"); onClicked: PageController.goToPageHome() }
+        }
         Label {
             Layout.fillWidth: true
             visible: ImportController.maliciousWarningText.length > 0
@@ -52,7 +56,7 @@ PageType {
                     ImportController.importConfig()
                 }
             }
-            HopButton { text: qsTr("Отмена"); implicitWidth: HopStyle.mobile ? 112 : 160; Layout.fillWidth: HopStyle.mobile; onClicked: PageController.goToPageHome() }
+            HopButton { visible: !HopStyle.mobile; text: qsTr("Отмена"); implicitWidth: HopStyle.mobile ? 112 : 160; Layout.fillWidth: HopStyle.mobile; onClicked: PageController.goToPageHome() }
         }
     }
     }

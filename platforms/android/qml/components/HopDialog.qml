@@ -5,6 +5,7 @@ import Style 1.0
 Dialog {
     Material.theme: HopStyle.dark ? Material.Dark : Material.Light
     id: control
+    focus: true
     parent: Overlay.overlay
     readonly property real viewportTop: typeof PageController !== "undefined" ? PageController.safeAreaTopMargin : 0
     readonly property real viewportBottom: typeof PageController !== "undefined" ? Math.max(PageController.safeAreaBottomMargin, PageController.imeHeight) : 0
@@ -28,7 +29,7 @@ Dialog {
             id: titleLabel
             objectName: "hopDialogTitle"
             x: 24; y: 24
-            width: control.width - 48
+            width: control.width - 88
             height: contentHeight
             text: control.title
             color: HopStyle.text
@@ -37,9 +38,17 @@ Dialog {
             font.weight: Font.Normal
             wrapMode: Text.WordWrap
         }
+        HopButton {
+            objectName: "hopDialogDismiss"
+            anchors.right: parent.right; anchors.rightMargin: 8
+            anchors.verticalCenter: titleLabel.verticalCenter
+            text: qsTr("Закрыть"); iconOnly: true; iconName: "close"
+            onClicked: control.reject()
+        }
     }
     footer: DialogButtonBox {
-        standardButtons: control.standardButtons
+        standardButtons: control.standardButtons & ~Dialog.Cancel
+        visible: count > 0
         leftPadding: 24; rightPadding: 24; topPadding: 0; bottomPadding: 16
         background: Item {}
         delegate: HopButton { flat: true; implicitWidth: Math.max(48, implicitContentWidth + 24) }

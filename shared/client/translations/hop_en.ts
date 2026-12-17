@@ -3,6 +3,11 @@
 <TS version="2.1" language="en_US" sourcelanguage="ru_RU">
     <context>
         <name>HopDashboard</name>
+        <message><source>АП</source><translation>AS</translation></message>
+        <message><source>АП: %1</source><translation>AS: %1</translation></message>
+        <message><source>Время ответа: %1 мс</source><translation>Response time: %1 ms</translation></message>
+        <message><source>Время ответа: —</source><translation>Response time: —</translation></message>
+        <message><source>Нет ответа от сервера</source><translation>No response from the server</translation></message>
         <message><source>Авто</source><translation>Auto</translation></message>
         <message><source>Пул %1</source><translation>Pool %1</translation></message>
         <message><source>БС</source><translation>WL</translation></message>
@@ -1131,6 +1136,7 @@ Run a check or enable status updates in settings.</translation>
     </context>
     <context>
         <name>PageImportReviewHop</name>
+        <message><source>Закрыть</source><translation>Close</translation></message>
         <message>
             <location filename="../ui/qml/Pages2/PageImportReviewHop.qml" line="+22" />
             <source>Добавление конфигурации</source>
@@ -2140,6 +2146,7 @@ Remove the server from the app to continue.</translation>
     </context>
     <context>
         <name>HopOrderTable</name>
+        <message><source>БС</source><translation>WL</translation></message>
         <message><source>Дождитесь завершения операции</source><translation>Wait for the current operation to finish</translation></message>
         <message><source>Сначала примените или отмените изменение порядка</source><translation>Apply or discard the reordered list first</translation></message>
         <message><source>Обход БС</source><translation>Whitelist bypass</translation></message>

@@ -188,7 +188,7 @@ Rectangle {
                     Label {
                         objectName: "hopConnectionStatus"
                         Layout.fillWidth: true
-                        text: root.connectionStatus + (!root.disconnecting && root.connected && root.currentHealth.state === "reachable" && root.currentHealth.latencyMs >= 0 ? (HopStyle.mobile ? qsTr(" · Время ответа: %1\u00a0мс") : qsTr(" · Время ответа: %1 мс")).arg(root.currentHealth.latencyMs) : !root.disconnecting && root.connected && root.currentHealth.state === "unreachable" ? qsTr(" · Нет ответа от сервера") : "")
+                        text: root.connectionStatus + (!HopStyle.mobile && !root.disconnecting && root.connected && root.currentHealth.state === "reachable" && root.currentHealth.latencyMs >= 0 ? qsTr(" · Время ответа: %1 мс").arg(root.currentHealth.latencyMs) : !HopStyle.mobile && !root.disconnecting && root.connected && root.currentHealth.state === "unreachable" ? qsTr(" · Нет ответа от сервера") : "")
                         color: root.textColor
                         font.pixelSize: 17
                         font.weight: Font.Medium
@@ -228,6 +228,17 @@ Rectangle {
                         wrapMode: Text.WordWrap
                     }
                     Label {
+                        objectName: "hopCurrentLatency"
+                        Layout.fillWidth: true
+                        visible: HopStyle.mobile && root.connected && !root.disconnecting
+                        text: root.currentHealth.state === "reachable" && root.currentHealth.latencyMs >= 0
+                            ? qsTr("Время ответа: %1 мс").arg(root.currentHealth.latencyMs)
+                            : root.currentHealth.state === "unreachable" ? qsTr("Нет ответа от сервера") : qsTr("Время ответа: —")
+                        color: root.secondaryTextColor
+                        font.pixelSize: 13
+                        wrapMode: Text.WordWrap
+                    }
+                    Label {
                         objectName: "hopTrafficRates"
                         Layout.fillWidth: true
                         visible: root.connected && !root.disconnecting
@@ -247,7 +258,7 @@ Rectangle {
                     emphasized: !root.disconnecting
                     opacity: root.disconnecting || enabled ? 1 : 0.45
                     emphasisColor: root.connected && !HopStyle.mobile ? (HopStyle.dark ? "#e2a36a" : "#a85b1e") : HopStyle.accent
-                    text: root.cancelling ? qsTr("Отменяется…") : root.disconnecting ? qsTr("Отключается…") : root.connected ? qsTr("Отключить") : root.connecting ? qsTr("Отмена") : qsTr("Подключить")
+                    text: root.cancelling ? (HopStyle.mobile ? qsTr("Отключается…") : qsTr("Отменяется…")) : root.disconnecting ? qsTr("Отключается…") : root.connected || (HopStyle.mobile && root.connecting) ? qsTr("Отключить") : root.connecting ? qsTr("Отмена") : qsTr("Подключить")
                     enabled: !root.disconnecting && (root.connected || root.connecting || (root.selectedServerId.length > 0 && root.connectAvailable))
                     onClicked: root.connectRequested()
                 }
@@ -439,7 +450,7 @@ Rectangle {
                             rowHeight: HopStyle.mobile ? Math.max(56, serviceContent.implicitHeight + 8) : 56
                             height: rowHeight
                             containerColor: serviceHeaderHover.hovered ? Qt.lighter(HopStyle.section, 1.18) : HopStyle.section
-                            cornerRadius: HopStyle.mobile ? (serviceSection.expanded ? 20 : 28) : HopStyle.radius
+                            cornerRadius: HopStyle.mobile ? 20 : HopStyle.radius
                             raised: serviceReorder.key === serviceSection.section
                             revealEnabled: HopStyle.mobile && !serviceReorder.active
                             deleteEnabled: serviceSection.actions.canRemove === true
@@ -486,7 +497,16 @@ Rectangle {
                                     Accessible.name: (serviceSection.expanded ? qsTr("Свернуть %1") : qsTr("Развернуть %1")).arg(root.serviceNames[serviceSection.section] || serviceSection.section)
                                     onClicked: root.toggleService(serviceSection.section)
                                 }
+                                Item {
+                                    objectName: "hopServiceLeadingChevron_" + serviceSection.section
+                                    visible: HopStyle.mobile
+                                    Layout.preferredWidth: 16; Layout.preferredHeight: 48
+                                    Layout.alignment: Qt.AlignVCenter
+                                    Accessible.ignored: true
+                                    ServiceChevron { anchors.centerIn: parent; expanded: serviceSection.expanded }
+                                }
                                 ColumnLayout {
+                                    objectName: "hopServiceTextBlock_" + serviceSection.section
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
                                     Layout.alignment: Qt.AlignVCenter
@@ -520,15 +540,10 @@ Rectangle {
                                         }
                                     }
                                 }
-                                Item {
-                                    visible: HopStyle.mobile
-                                    Layout.preferredWidth: 16; Layout.preferredHeight: 48
-                                    Accessible.ignored: true
-                                    ServiceChevron { anchors.centerIn: parent; expanded: serviceSection.expanded }
-                                }
                                 HopDragHandle {
                                     objectName: "hopServiceDrag_" + serviceSection.section
                                     visible: HopStyle.mobile && root.serviceOrder.length > 1
+                                    Layout.alignment: Qt.AlignVCenter
                                     enabled: serviceReorder.enabled
                                     onStarted: function(sceneY) { serviceCard.swipe.close(); serviceReorder.begin(root.serviceOrder.indexOf(serviceSection.section), sceneY); }
                                     onMoved: function(sceneY) { serviceReorder.update(sceneY); }
@@ -541,6 +556,7 @@ Rectangle {
                                 }
                                 HopButton {
                                     id: serviceActionsButton
+                                    Layout.alignment: Qt.AlignVCenter
                                     objectName: "hopServiceActions_" + serviceSection.section
                                     text: "…"
                                     iconOnly: true
@@ -599,15 +615,6 @@ Rectangle {
                     radius: HopStyle.mobile ? 8 : HopStyle.radius
                     border.width: !HopStyle.mobile && serverRow.selected ? 1 : 0
                     border.color: root.accentColor
-                }
-                Rectangle {
-                    visible: !serverRow.serviceHeader && HopStyle.mobile
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.bottom: parent.bottom
-                    height: 1
-                    color: root.lineColor
-                    opacity: 0.24
                 }
                 Loader {
                     id: serverContent
@@ -680,7 +687,7 @@ Rectangle {
                                     objectName: "hopPoolBadge_" + serverRow.serverId
                                     visible: HopStyle.mobile && serverRow.poolMember
                                     compact: true
-                                    text: serverRow.marks.allLocations ? qsTr("Авто") : qsTr("Пул %1").arg(serverRow.marks.priority || 0)
+                                    text: serverRow.marks.allLocations ? qsTr("АП") : qsTr("АП: %1").arg(serverRow.marks.priority || 0)
                                     description: serverRow.poolDescription
                                 }
                                 HopStatusChip {
