@@ -33,6 +33,45 @@ void pointerGesture(QQuickWindow *window, QPoint from, QPoint to) {
 class AndroidMaterialTest : public QObject {
     Q_OBJECT
 private slots:
+    void subscriptionWidthSurvivesScrollbarChanges() {
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", true}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible:true; width:390; height:700
+    ListModel {
+        id:sample
+        Component.onCompleted: { for(let n=0;n<40;++n) append({serverId:"a"+n,name:"Location "+n,serviceId:"svc",serviceName:"Demo VPN",serverDescription:"VLESS",isServerFromGatewayApi:false,isSubscriptionExpired:false,isSubscriptionExpiringSoon:false}); }
+    }
+    HopDashboard { anchors.fill:parent; selectedServerId:"a0"; selectedServerName:"Location 0"; serverModel:sample; locationsAvailable:true; subscriptionCount:1; serviceNames:({svc:"Demo VPN"}); expandedServices:({svc:false}) }
+})", QUrl("qrc:/subscription-width-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        QTest::qWait(150);
+        auto *view = findItem(window->contentItem(), "hopServersList"); QVERIFY(view);
+        const auto headerWidth = [&]() { return findItem(window->contentItem(), "hopServiceHeader_svc")->width(); };
+        const auto toggle = [&]() {
+            auto *title = findItem(window->contentItem(), "hopServiceTitle_svc"); QVERIFY(title);
+            QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, title->mapToScene(title->boundingRect().center()).toPoint());
+        };
+        QVERIFY(view->property("contentHeight").toReal() < view->height());
+        const auto collapsedWidth = headerWidth();
+        toggle();
+        QTRY_VERIFY(view->property("contentHeight").toReal() > view->height());
+        QTest::qWait(100);
+        QCOMPARE(headerWidth(), collapsedWidth);
+        toggle();
+        QTRY_VERIFY(view->property("contentHeight").toReal() < view->height());
+        QCOMPARE(headerWidth(), collapsedWidth);
+        QCOMPARE(warnings.count(), 0);
+    }
     void dialogDismissesWithoutCancelButton() {
         QQmlApplicationEngine engine;
         QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});

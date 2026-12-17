@@ -6,6 +6,7 @@
 #include <QIcon>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
+#include <QQmlFileSelector>
 #include <QQuickStyle>
 #include <QQuickWindow>
 #include <QScopeGuard>
@@ -40,6 +41,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QRegularExpression>
+#include <cmath>
 
 namespace {
 QQuickItem *findVisualItem(QQuickItem *item, const QString &name)
@@ -1268,6 +1270,7 @@ ApplicationWindow {
         QVERIFY(dashboard->setProperty("connected", false));
         QVERIFY(click("hopServiceActions_Second"));
         QTRY_VERIFY(visual("hopServiceRemove_Second") && visual("hopServiceRemove_Second")->isVisible());
+        QTRY_VERIFY(visual("hopServiceRemove_Second")->isEnabled());
         QVERIFY(click("hopServiceRemove_Second"));
         auto *remove = window->findChild<QObject *>("hopRemoveServiceDialog"); QVERIFY(remove);
         QTRY_VERIFY(remove->property("visible").toBool());
@@ -1594,10 +1597,20 @@ ApplicationWindow {
         QCOMPARE(warnings.count(), 0);
     }
 
+    void connectionFileImportWaitsForAdd_data()
+    {
+        QTest::addColumn<bool>("mobile");
+        QTest::newRow("desktop") << false;
+        QTest::newRow("android") << true;
+    }
     void connectionFileImportWaitsForAdd()
     {
+        QFETCH(bool, mobile);
         SecureQSettings settings("Hop-File-Import-Test", "memory", nullptr, true, false);
         QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine);
+        if (mobile) selector.setExtraSelectors({"android"});
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", true}});
         engine.addImportPath("qrc:/ui/qml/Modules/");
         engine.rootContext()->setContextProperty("Debug", &Logger::Instance());
         engine.rootContext()->setContextProperty("IsMacOsNeBuild", false);
@@ -1621,12 +1634,21 @@ ApplicationWindow {
 })", QUrl("qrc:/hop-file-import-test.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        if (mobile) { window->setWidth(390); window->setHeight(844); }
         const auto visual = [&](const QString &name) { return findVisualItem(window->contentItem(), name); };
         auto *dialog = window->findChild<QObject *>("hopAddConnectionDialog"); QVERIFY(dialog);
         QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
         QTRY_VERIFY(dialog->property("visible").toBool());
         auto *file = visual("hopConfigurationFile"); auto *choose = visual("hopChooseConfigurationFile");
         auto *add = visual("hopSubscriptionAdd"); QVERIFY(file && choose && add);
+        if (mobile) {
+            QTRY_VERIFY2(std::abs(add->width() - dialog->property("availableWidth").toReal()) <= 1,
+                qPrintable(QString("button=%1 implicit=%2 available=%3 dialog=%4 mobileStyle=%5").arg(add->width()).arg(add->implicitWidth())
+                    .arg(dialog->property("availableWidth").toReal()).arg(dialog->property("width").toReal()).arg(add->property("emphasized").toBool())));
+            auto *body = qobject_cast<QQuickItem *>(dialog->property("contentItem").value<QObject *>()); QVERIFY(body);
+            const auto centerOffset = [&]() { return add->mapToScene(add->boundingRect().center()).x() - body->mapToScene(body->boundingRect().center()).x(); };
+            QTRY_VERIFY2(std::abs(centerOffset()) <= 1, qPrintable(QString("button offset from form center: %1").arg(centerOffset())));
+        }
         QVERIFY(!add->isEnabled());
         QTemporaryDir directory;
         const auto missing = directory.filePath("missing.conf");
@@ -1645,14 +1667,14 @@ ApplicationWindow {
         QCOMPARE(parsed.count(), 0); QCOMPARE(navigation.count(), 0); QCOMPARE(core.m_serversRepository->serversCount(), 0);
         QTest::qWait(100);
         const auto capture = qEnvironmentVariable("HOP_TEST_CAPTURE_DIR");
-        if (!capture.isEmpty()) { QVERIFY(window->grabWindow().save(QDir(capture).filePath("add-connection-file.png"))); }
+        if (!capture.isEmpty()) { QVERIFY(window->grabWindow().save(QDir(capture).filePath(mobile ? "add-connection-file-android.png" : "add-connection-file.png"))); }
         QVERIFY(QMetaObject::invokeMethod(dialog, "reject"));
         QCOMPARE(parsed.count(), 0); QCOMPARE(navigation.count(), 0);
         QVERIFY(QMetaObject::invokeMethod(dialog, "open"));
         QVERIFY(QMetaObject::invokeMethod(add, "clicked"));
         QCOMPARE(parsed.count(), 1); QCOMPARE(navigation.count(), 1);
         QCOMPARE(navigation.first().first().value<PageLoader::PageEnum>(), PageLoader::PageEnum::PageSetupWizardViewConfig);
-        QVERIFY(!dialog->property("visible").toBool());
+        QTRY_VERIFY(!dialog->property("visible").toBool());
         QCOMPARE(file->property("text").toString(), QString());
         QCOMPARE(errors.count(), 1); QCOMPARE(warnings.count(), 0);
     }

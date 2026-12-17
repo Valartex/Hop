@@ -380,7 +380,7 @@ Rectangle {
             interactive: !serviceReorder.active
             cacheBuffer: serviceReorder.active ? height + Math.abs(serviceReorder.offset) : 320
             spacing: 0
-            readonly property real scrollWidth: HopStyle.mobile ? (mobileLocationsScroll.visible ? mobileLocationsScroll.width : 0) : (locationsScroll.visible ? locationsScroll.width : 0)
+            readonly property real scrollWidth: HopStyle.mobile ? mobileLocationsScroll.implicitWidth : (locationsScroll.visible ? locationsScroll.width : 0)
             ScrollBar.vertical: HopScrollBar {
                 id: mobileLocationsScroll
                 policy: HopStyle.mobile && size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff

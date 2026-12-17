@@ -251,9 +251,12 @@ PageType {
 
         footer: DialogButtonBox {
             background: Item {}
+            alignment: HopStyle.mobile ? Qt.AlignHCenter : Qt.AlignRight
+            standardButtons: HopStyle.mobile ? Dialog.NoButton : Dialog.Cancel
+            delegate: HopButton { implicitWidth: 160; displayText: qsTr("Отмена") }
             HopButton {
                 text: qsTr("Добавить")
-                implicitWidth: HopStyle.mobile ? 112 : 160
+                implicitWidth: HopStyle.mobile ? Math.max(112, addDialog.availableWidth) : 160
                 emphasized: HopStyle.mobile
                 objectName: "hopSubscriptionAdd"
                 Accessible.name: text
@@ -262,12 +265,6 @@ PageType {
                 enabled: (subscriptionLink.text.trim().length > 0 || configurationFile.text.trim().length > 0) && !HttpSubscriptions.busy
                 DialogButtonBox.buttonRole: DialogButtonBox.ActionRole
                 onClicked: addDialog.submit()
-            }
-            HopButton {
-                text: qsTr("Отмена")
-                visible: !HopStyle.mobile
-                implicitWidth: HopStyle.mobile ? 112 : 160
-                DialogButtonBox.buttonRole: DialogButtonBox.RejectRole
             }
         }
     }

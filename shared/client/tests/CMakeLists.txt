@@ -96,7 +96,7 @@ if(NOT ANDROID)
     target_link_libraries(test_selection_session PRIVATE Qt6::Test test_common)
     add_test(NAME HopSelectionSession COMMAND test_selection_session)
 
-    qt6_add_resources(HOP_UI_TEST_QRC ../ui/qml/qml.qrc ../images/images.qrc
+    qt6_add_resources(HOP_UI_TEST_QRC ${CMAKE_SOURCE_DIR}/platforms/android/material.qrc ../ui/qml/qml.qrc ../images/images.qrc
         ../images/flagKit.qrc ../resources/countries.qrc ../client_scripts/clientScripts.qrc)
     add_executable(test_hop_dashboard testHopDashboard.cpp ${HOP_UI_TEST_QRC})
     target_link_libraries(test_hop_dashboard PRIVATE Qt6::Test test_common)
