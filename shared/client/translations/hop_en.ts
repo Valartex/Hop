@@ -390,6 +390,14 @@ or a server configuration</translation>
     </context>
     <context>
         <name>HopLocationPolicy</name>
+        <message><source>Выбирать локацию при смене сети</source><translation>Select location when network changes</translation></message>
+        <message><source>При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.</source><translation>Automatic selection uses regular locations on Wi-Fi and bypass profiles from the auto-pool on mobile data.</translation></message>
+        <message><source>Обычное подключение</source><translation>Normal connection</translation></message>
+        <message><source>Только профили обхода белых списков</source><translation>Allowlist bypass profiles only</translation></message>
+        <message><source>Автоматически при недоступности</source><translation>Automatically when unavailable</translation></message>
+        <message><source>Сначала обычные локации, затем отмеченные профили обхода из автопула.</source><translation>Try regular locations first, then marked bypass profiles from the auto-pool.</translation></message>
+        <message><source>Профили обхода отмечаются в меню локации.</source><translation>Mark bypass profiles in the location menu.</translation></message>
+        <message><source>Смена сети</source><translation>Network changes</translation></message>
         <message>
             <location filename="../ui/qml/Components/HopLocationPolicy.qml" line="+17" />
             <source>Ручной выбор</source>
@@ -2125,6 +2133,8 @@ Remove the server from the app to continue.</translation>
     </context>
     <context>
         <name>HopOrderTable</name>
+        <message><source>Переместить</source><translation>Move</translation></message>
+        <message><source>Перетащите для изменения порядка</source><translation>Drag to reorder</translation></message>
         <message><source>Действия</source><translation>Actions</translation></message>
         <message>
             <source>Выше</source>

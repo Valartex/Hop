@@ -12,7 +12,8 @@ Button {
     property string iconName: ""
     property bool isFocusable: true
     property string displayText: text
-    readonly property string symbol: iconName.length ? iconName : text === "↑" ? "arrow_upward" : text === "↓" ? "arrow_downward" : text === "×" ? "close" : text === "…" ? "more_vert" : ""
+    readonly property string symbol: iconName.length ? iconName : displayText === "+" ? "add" : displayText === "↑" ? "arrow_upward" : displayText === "↓" ? "arrow_downward" : displayText === "×" ? "close" : displayText === "…" ? "more_vert" : ""
+    readonly property real symbolSize: Math.max(20, Math.min(32, Math.min(width, height) * 0.6))
     implicitWidth: iconOnly || symbol.length ? 48 : 160
     implicitHeight: Math.max(HopStyle.controlHeight, implicitContentHeight + topPadding + bottomPadding)
     Layout.minimumHeight: implicitHeight
@@ -22,7 +23,7 @@ Button {
     font.pixelSize: 14
     font.weight: Font.Medium
     icon.source: symbol.length ? "qrc:/images/hop/material/" + symbol + ".svg" : ""
-    icon.width: 24; icon.height: 24
+    icon.width: symbolSize; icon.height: symbolSize
     icon.color: emphasized ? HopStyle.accentText : HopStyle.accent
     display: symbol.length || iconOnly ? AbstractButton.IconOnly : AbstractButton.TextOnly
     Material.accent: emphasisColor
@@ -53,7 +54,7 @@ Button {
         }
         MaterialIcon {
             anchors.centerIn: parent
-            width: 24; height: 24
+            width: control.symbolSize; height: control.symbolSize
             visible: control.symbol.length > 0
             name: control.symbol
             color: parent.color

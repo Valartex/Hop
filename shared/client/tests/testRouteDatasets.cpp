@@ -221,6 +221,13 @@ private slots:
         const auto original = controller.rules(); const auto snapshot = controller.snapshot().toVariantMap();
         const auto saved = settings.value("Conf/hopTrafficPolicy").toByteArray();
         QSignalSpy published(&controller, &hop::TrafficPolicyController::policyChanged);
+        QVERIFY(!controller.moveRule(2, -3));
+        QVERIFY(!controller.moveRule(2, 2147483647));
+        QVERIFY(controller.moveRule(2, -2));
+        QCOMPARE(controller.rules().first(), original.last());
+        QCOMPARE(controller.snapshot().toVariantMap(), snapshot);
+        QVERIFY(controller.moveRule(0, 2));
+        QVERIFY(!controller.orderPending()); QCOMPARE(controller.rules(), original);
         QVERIFY(controller.moveRule(2, -1)); QVERIFY(controller.moveRule(1, -1));
         QVERIFY(controller.orderPending()); QVERIFY(!controller.busy());
         QCOMPARE(controller.rules().first().toMap().value("value").toString(), QStringLiteral("10.0.0.0/8"));

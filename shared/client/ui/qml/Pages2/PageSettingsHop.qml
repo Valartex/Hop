@@ -10,7 +10,6 @@ PageType {
     id: root
     enableTimer: false
     readonly property var preferences: typeof RefreshPreferences !== "undefined" ? RefreshPreferences : null
-    readonly property var locations: typeof Locations !== "undefined" ? Locations : null
     readonly property int settingsComboWidth: HopStyle.settingsControlWidth
     function showBackupSection() {
         const flickable = settingsScroll.contentItem
@@ -81,48 +80,12 @@ PageType {
                 }
             }
             HopSettingsGroup {
-                title: qsTr("Ограниченные сети")
+                title: "VPN"
                 visible: Qt.platform.os === "android"
                 Layout.fillWidth: true
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 12
-                    HopSwitch {
-                        objectName: "hopSwitchOnNetworkChange"
-                        Layout.fillWidth: true
-                        text: qsTr("Выбирать локацию при смене сети")
-                        checked: root.locations ? root.locations.switchOnNetworkChange : false
-                        enabled: root.locations !== null
-                        onClicked: {
-                            root.locations.switchOnNetworkChange = checked
-                            checked = Qt.binding(function() { return root.locations.switchOnNetworkChange })
-                        }
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: HopStyle.muted
-                        text: qsTr("При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.")
-                    }
-                    HopComboBox {
-                        id: restrictedMode
-                        objectName: "hopRestrictedNetworkMode"
-                        visible: !root.locations || !root.locations.switchOnNetworkChange || root.locations.mode < 2
-                        Layout.fillWidth: true
-                        model: [qsTr("Обычное подключение"), qsTr("Только профили обхода белых списков"), qsTr("Автоматически при недоступности")]
-                        currentIndex: root.locations ? root.locations.restrictedMode : 0
-                        enabled: root.locations !== null && !(root.locations.switchOnNetworkChange && root.locations.mode >= 2) && !ConnectionController.isConnected && !ConnectionController.isConnectionInProgress && !ConnectionController.isDisconnecting
-                        onActivated: if (root.locations) root.locations.restrictedMode = currentIndex
-                    }
-                    Label {
-                        visible: restrictedMode.visible
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: HopStyle.muted
-                        text: root.locations && root.locations.restrictedMode === 2
-                            ? qsTr("Сначала обычные локации, затем отмеченные профили обхода из автопула.")
-                            : qsTr("Профили обхода отмечаются в меню локации.")
-                    }
                     HopButton {
                         Layout.fillWidth: true
                         text: qsTr("Системные настройки VPN")

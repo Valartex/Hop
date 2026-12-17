@@ -186,10 +186,10 @@ bool TrafficPolicyController::removeRule(int row) {
 bool TrafficPolicyController::moveRule(int row, int delta) {
     if (m_busy || !m_ready) { return false; }
     const auto original = m_policy.value(QStringLiteral("rules")).toArray();
-    auto list = m_orderPending ? m_orderDraft : original; const auto next = row + delta;
-    if ((delta != -1 && delta != 1) || row < 0 || row >= list.size() || next < 0 || next >= list.size()) { return false; }
+    auto list = m_orderPending ? m_orderDraft : original; const qint64 next = qint64(row) + delta;
+    if (delta == 0 || row < 0 || row >= list.size() || next < 0 || next >= list.size()) { return false; }
     const auto value = list.at(row); list.removeAt(row); list.insert(next, value);
-    // Стрелки меняют только черновик: действующая политика и VPN сохраняются до применения.
+    // Изменение порядка меняет только черновик: действующая политика и VPN сохраняются до применения.
     m_orderPending = list != original; m_orderDraft = m_orderPending ? list : QJsonArray();
     m_error.clear(); emit changed(); return true;
 }

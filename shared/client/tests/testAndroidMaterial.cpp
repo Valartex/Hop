@@ -155,16 +155,22 @@ ApplicationWindow {
         engine.loadData(R"(
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 import "qrc:/ui/qml/Components"
 ApplicationWindow {
     visible: true; width: 360; height: 640
+    ColumnLayout {
+    anchors.fill: parent
     HopOrderTable {
-        objectName: "auditList"; anchors.fill: parent
+        objectName: "auditList"; Layout.fillWidth: true
         minimumColumnsWidth: 720
         mobileTitleRole: "value"; mobileSubtitleRoles: ["kind", "target"]
         columns: [{title:"Приоритет",role:"row",width:100}, {title:"Правило",role:"value",stretch:1}]
         rows: [{value:"PRIVATE",kind:"GeoIP",target:"Напрямую"},
-               {value:"Длинное название локации и подписки, которое должно переноситься целиком",kind:"AmneziaWG",target:"Через VPN"}]
+               {value:"Длинное название локации и подписки, которое должно переноситься целиком",kind:"AmneziaWG",target:"Через VPN"},
+               {value:"RU",kind:"GeoIP",target:"Напрямую"}]
+    }
+    Item { Layout.fillHeight: true }
     }
 })", QUrl("qrc:/mobile-order-audit.qml"));
         QVERIFY(!engine.rootObjects().isEmpty());
@@ -172,18 +178,36 @@ ApplicationWindow {
         auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
         window->setWidth(width); QTest::qWait(200);
         auto *list = findItem(window->contentItem(), "auditList"); QVERIFY(list);
+        auto *view = findItem(window->contentItem(), "auditListView"); QVERIFY(view);
+        QVERIFY(!view->property("interactive").toBool());
         QVERIFY(list->property("columnAreaWidth").toReal() <= width);
         auto *title = findItem(window->contentItem(), "auditListMobileTitle_1"); QVERIFY(title);
         const auto bounds = title->mapRectToScene(title->boundingRect());
         QVERIFY(bounds.left() >= 0 && bounds.right() <= width);
         QVERIFY(title->property("contentHeight").toReal() > 20);
-        auto *menu = findItem(window->contentItem(), "auditListMenu_1"); QVERIFY(menu);
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, menu->mapToScene(menu->boundingRect().center()).toPoint());
+        auto *handle = findItem(window->contentItem(), "auditListDrag_1"); QVERIFY(handle);
         QSignalSpy moves(list, SIGNAL(moveRequested(int,int)));
-        QTRY_VERIFY(findItem(window->contentItem(), "auditListMoveUp_1"));
-        auto *up = findItem(window->contentItem(), "auditListMoveUp_1"); QVERIFY(up->isEnabled());
-        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, up->mapToScene(up->boundingRect().center()).toPoint());
-        QCOMPARE(moves.count(), 1); QCOMPARE(moves.first().at(0).toInt(), 1); QCOMPARE(moves.first().at(1).toInt(), -1);
+        const auto from = handle->mapToScene(handle->boundingRect().center()).toPoint();
+        const auto first = findItem(window->contentItem(), "auditListDrag_0"); QVERIFY(first);
+        const auto to = first->mapToScene(first->boundingRect().center()).toPoint() - QPoint(0, 10);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+        for (int step = 1; step <= 12; ++step) {
+            QTest::mouseMove(window, from + (to - from) * step / 12, 20);
+        }
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
+        QTRY_COMPARE(moves.count(), 1); QCOMPARE(moves.first().at(0).toInt(), 1); QCOMPARE(moves.first().at(1).toInt(), -1);
+        QSignalSpy removals(list, SIGNAL(removeRequested(int)));
+        auto *row = findItem(window->contentItem(), "auditListSwipe_1"); QVERIFY(row);
+        const auto swipeFrom = row->mapToScene(QPointF(row->width() * 0.65, row->height() / 2)).toPoint();
+        const auto swipeTo = swipeFrom - QPoint(140, 0);
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, swipeFrom);
+        for (int step = 1; step <= 10; ++step) QTest::mouseMove(window, swipeFrom + (swipeTo - swipeFrom) * step / 10, 20);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, swipeTo);
+        QTest::qWait(250);
+        QCOMPARE(removals.count(), 0);
+        auto *remove = findItem(window->contentItem(), "auditListDelete_1"); QVERIFY(remove && remove->isVisible());
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, remove->mapToScene(remove->boundingRect().center()).toPoint());
+        QTRY_COMPARE(removals.count(), 1); QCOMPARE(removals.first().at(0).toInt(), 1);
         QCOMPARE(warnings.count(), 0);
     }
     void dialogFitsKeyboardViewport() {
@@ -311,9 +335,19 @@ ApplicationWindow {
             QVERIFY2(bounds.left() >= 0 && bounds.right() <= width + 1,
                 qPrintable(QString("%1: x=%2 width=%3").arg(name).arg(bounds.left()).arg(bounds.width())));
             QVERIFY2(bounds.height() >= 48, qPrintable(name));
+            if (name == "hopAddButton") {
+                QCOMPARE(item->property("symbol").toString(), QStringLiteral("add"));
+                QVERIFY(item->property("symbolSize").toReal() >= 24);
+            }
             QVERIFY2(bounds.bottom() <= window->height(), qPrintable(name));
         }
         if (!empty) {
+            auto *dashboard = findItem(window->contentItem(), QStringLiteral("hopDashboard")); QVERIFY(dashboard);
+            dashboard->setProperty("trafficRates", QVariantMap{{"vpnDown", 2.5}, {"vpnUp", 1.25}, {"directDown", 0.5}, {"directUp", 0.25}});
+            dashboard->setProperty("connected", true);
+            auto *rates = findItem(window->contentItem(), QStringLiteral("hopTrafficRates")); QVERIFY(rates);
+            QTRY_VERIFY(rates->isVisible());
+            QVERIFY(!rates->property("text").toString().contains(QStringLiteral("—")));
             auto *toggle = findItem(window->contentItem(), QStringLiteral("hopServiceToggle_svc"));
             QVERIFY(toggle);
             if (auto *row = findItem(window->contentItem(), QStringLiteral("hopLocationRow_0"))) { QVERIFY(!row->isVisible()); }

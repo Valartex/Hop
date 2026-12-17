@@ -17,6 +17,12 @@ ColumnLayout {
     property string mobileTitleRole: ""
     property var mobileSubtitleRoles: []
     property string mobileDetailRole: ""
+    property int dragIndex: -1
+    property int dropIndex: -1
+    property real dragTranslation: 0
+    property real dragPointerY: 0
+    property real dragStartY: 0
+    property real dragStartContentY: 0
     readonly property var mobileCheckboxColumn: columns.find(column => column.checkbox) || null
     readonly property int count: rows ? rows.length : 0
     readonly property bool hasSelection: currentIndex >= 0 && currentIndex < count
@@ -29,11 +35,61 @@ ColumnLayout {
     spacing: 8
     Layout.minimumWidth: 0
     Layout.minimumHeight: HopStyle.mobile ? 72 : 164
-    Layout.preferredHeight: HopStyle.mobile ? Math.max(72, Math.min(440, list.contentHeight)) : -1
+    Layout.preferredHeight: HopStyle.mobile ? Math.max(72, Math.min(440, list.contentHeight + 2)) : -1
     activeFocusOnTab: true
     Accessible.role: Accessible.Table
     onCountChanged: if (currentIndex >= count)
         currentIndex = count - 1
+    onRowsChanged: cancelDrag()
+    onMovementEnabledChanged: if (!movementEnabled) cancelDrag()
+
+    function cancelDrag() {
+        dragIndex = -1;
+        dropIndex = -1;
+        dragTranslation = 0;
+    }
+    function beginDrag(row, sceneY) {
+        dragStartY = sceneY;
+        dragStartContentY = list.contentY;
+        dragIndex = row;
+        dropIndex = row;
+        updateDrag(sceneY);
+    }
+    function updateDrag(sceneY) {
+        if (dragIndex < 0) return;
+        dragPointerY = sceneY;
+        dragTranslation = sceneY - dragStartY + list.contentY - dragStartContentY;
+        const source = list.itemAtIndex(dragIndex);
+        if (!source) { cancelDrag(); return; }
+        const center = list.mapFromItem(null, 0, sceneY).y + list.contentY;
+        let destination = dragIndex;
+        for (let row = 0; row < count; ++row) {
+            const item = list.itemAtIndex(row);
+            if (!item) continue;
+            if (row < dragIndex && center < item.y + item.height / 2) { destination = row; break; }
+            if (row > dragIndex && center > item.y + item.height / 2) destination = row;
+        }
+        dropIndex = destination;
+    }
+    function finishDrag() {
+        const from = dragIndex, to = dropIndex;
+        cancelDrag();
+        if (from >= 0 && to >= 0 && from !== to && movementEnabled)
+            Qt.callLater(function() { root.moveRequested(from, to - from); });
+    }
+    Timer {
+        interval: 32
+        repeat: true
+        running: root.dragIndex >= 0
+        onTriggered: {
+            const localY = list.mapFromItem(null, 0, root.dragPointerY).y;
+            const step = localY < 40 ? -8 : localY > list.height - 40 ? 8 : 0;
+            if (step) {
+                list.contentY = Math.max(list.originY, Math.min(list.originY + Math.max(0, list.contentHeight - list.height), list.contentY + step));
+                root.updateDrag(root.dragPointerY);
+            }
+        }
+    }
 
     function selectRow(row) {
         currentIndex = row >= 0 && row < count ? row : -1;
@@ -165,6 +221,7 @@ ColumnLayout {
             }
             ListView {
                 id: list
+                objectName: root.objectName + "View"
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
@@ -173,6 +230,8 @@ ColumnLayout {
                 contentWidth: root.columnAreaWidth
                 flickableDirection: !HopStyle.mobile && root.minimumColumnsWidth > 0 ? Flickable.AutoFlickIfNeeded : Flickable.VerticalFlick
                 currentIndex: root.currentIndex
+                interactive: root.dragIndex < 0 && (!HopStyle.mobile || contentHeight > height + 1)
+                cacheBuffer: root.dragIndex >= 0 ? height + Math.abs(root.dragTranslation) : 320
                 keyNavigationEnabled: false
                 ScrollBar.vertical: HopScrollBar {
                     id: scroll
@@ -188,9 +247,11 @@ ColumnLayout {
                     width: root.columnAreaWidth
                     height: HopStyle.mobile ? mobileContent.implicitHeight + 20 : root.rowHeight
                     radius: HopStyle.mobile ? HopStyle.radius : 0
-                    color: root.currentIndex === index ? HopStyle.section : rowHover.hovered ? HopStyle.hover : HopStyle.mobile ? HopStyle.surface : index % 2 ? HopStyle.background : HopStyle.surface
-                    border.width: root.currentIndex === index ? 1 : 0
+                    color: HopStyle.mobile ? "transparent" : root.currentIndex === index ? HopStyle.section : rowHover.hovered ? HopStyle.hover : index % 2 ? HopStyle.background : HopStyle.surface
+                    border.width: !HopStyle.mobile && root.currentIndex === index ? 1 : 0
                     border.color: HopStyle.accent
+                    z: root.dragIndex === index ? 2 : 0
+                    transform: Translate { y: root.dragIndex === tableRow.index ? root.dragTranslation : 0 }
                     Accessible.role: Accessible.Row
                     Accessible.selectable: true
                     Accessible.selected: root.currentIndex === index
@@ -200,6 +261,7 @@ ColumnLayout {
                         id: rowHover
                     }
                     TapHandler {
+                        enabled: !HopStyle.mobile
                         onTapped: root.selectRow(tableRow.index)
                     }
                     Row {
@@ -264,101 +326,150 @@ ColumnLayout {
                             }
                         }
                     }
-                    ColumnLayout {
-                        id: mobileContent
+                    SwipeDelegate {
+                        id: mobileSwipe
+                        objectName: root.objectName + "Swipe_" + tableRow.index
+                        anchors.fill: parent
                         visible: HopStyle.mobile
-                        x: 12; y: 10
-                        width: tableRow.width - 24
-                        spacing: 6
-                        RowLayout {
-                            Layout.fillWidth: true
-                            spacing: 10
-                            Label {
-                                text: tableRow.index + 1
-                                color: HopStyle.muted
-                                font.pixelSize: 14
-                                Layout.minimumWidth: 16
-                            }
-                            ColumnLayout {
-                                Layout.fillWidth: true
-                                Layout.minimumWidth: 0
-                                spacing: 4
-                                Label {
-                                    objectName: root.objectName + "MobileTitle_" + tableRow.index
-                                    Layout.fillWidth: true
-                                    text: tableRow.modelData[root.mobileTitleRole] || ""
-                                    textFormat: Text.PlainText
-                                    color: HopStyle.text
-                                    font.pixelSize: 16
-                                    font.weight: Font.Medium
-                                    wrapMode: Text.Wrap
-                                }
-                                Label {
-                                    Layout.fillWidth: true
-                                    text: root.mobileSubtitleRoles.map(role => tableRow.modelData[role] || "").filter(value => value.length).join(" · ")
-                                    visible: text.length > 0
-                                    textFormat: Text.PlainText
-                                    color: HopStyle.muted
-                                    font.pixelSize: 14
-                                    wrapMode: Text.Wrap
-                                }
-                            }
+                        padding: 0
+                        swipe.enabled: root.editingEnabled && root.removalEnabled && root.dragIndex < 0
+                        onClicked: root.selectRow(tableRow.index)
+                        background: Rectangle {
+                            radius: HopStyle.radius
+                            color: root.dragIndex === tableRow.index || root.currentIndex === tableRow.index ? HopStyle.section : HopStyle.surface
+                            border.width: root.dragIndex === tableRow.index ? 1 : 0
+                            border.color: HopStyle.accent
+                        }
+                        swipe.right: Item {
+                            width: 64
+                            height: mobileSwipe.height
+                            anchors.right: parent.right
                             HopButton {
-                                objectName: root.objectName + "Menu_" + tableRow.index
-                                text: "…"
+                                objectName: root.objectName + "Delete_" + tableRow.index
+                                anchors.centerIn: parent
+                                width: 48; height: 48
                                 iconOnly: true
-                                Accessible.name: qsTr("Действия")
-                                onClicked: rowMenu.popup()
-                                HopMenu {
-                                    id: rowMenu
-                                    HopMenuItem {
-                                        objectName: root.objectName + "MoveUp_" + tableRow.index
-                                        text: qsTr("Выше")
-                                        enabled: root.movementEnabled && tableRow.index > 0
-                                        onTriggered: root.moveRequested(tableRow.index, -1)
-                                    }
-                                    HopMenuItem {
-                                        objectName: root.objectName + "MoveDown_" + tableRow.index
-                                        text: qsTr("Ниже")
-                                        enabled: root.movementEnabled && tableRow.index + 1 < root.count
-                                        onTriggered: root.moveRequested(tableRow.index, 1)
-                                    }
-                                    HopMenuItem {
-                                        text: qsTr("Обновить")
-                                        visible: root.hasRefreshAction && tableRow.modelData.sourceRule === true
-                                        height: visible ? implicitHeight : 0
-                                        enabled: root.editingEnabled && root.removalEnabled && !tableRow.modelData.updating
-                                        onTriggered: root.refreshRequested(tableRow.index)
-                                    }
-                                    HopMenuItem {
-                                        text: qsTr("Удалить")
-                                        enabled: root.editingEnabled && root.removalEnabled
-                                        onTriggered: root.removeRequested(tableRow.index)
-                                    }
-                                }
-                            }
-                        }
-                        Loader {
-                            Layout.fillWidth: true
-                            active: HopStyle.mobile && tableRow.modelData.sourceRule === true && root.mobileCheckboxColumn !== null
-                            sourceComponent: HopCheckBox {
-                                text: root.mobileCheckboxColumn ? root.mobileCheckboxColumn.title : ""
-                                checked: Boolean(tableRow.modelData[root.mobileCheckboxColumn.role])
+                                iconName: "delete"
+                                text: qsTr("Удалить")
+                                emphasized: true
+                                emphasisColor: HopStyle.danger
                                 enabled: root.editingEnabled && root.removalEnabled
-                                onClicked: {
-                                    root.cellToggled(tableRow.index, root.mobileCheckboxColumn.role, checked)
-                                    checked = Qt.binding(function() { return Boolean(tableRow.modelData[root.mobileCheckboxColumn.role]) })
+                                onClicked: { mobileSwipe.swipe.close(); root.removeRequested(tableRow.index); }
+                            }
+                        }
+                        contentItem: Item {
+                            implicitHeight: mobileContent.implicitHeight + 20
+                            ColumnLayout {
+                                id: mobileContent
+                                visible: HopStyle.mobile
+                                x: 12; y: 10
+                                width: tableRow.width - 24
+                                spacing: 6
+                                RowLayout {
+                                    Layout.fillWidth: true
+                                    spacing: 10
+                                    Label {
+                                        text: tableRow.index + 1
+                                        color: HopStyle.muted
+                                        font.pixelSize: 14
+                                        Layout.minimumWidth: 16
+                                    }
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        Layout.minimumWidth: 0
+                                        spacing: 4
+                                        Label {
+                                            objectName: root.objectName + "MobileTitle_" + tableRow.index
+                                            Layout.fillWidth: true
+                                            text: tableRow.modelData[root.mobileTitleRole] || ""
+                                            textFormat: Text.PlainText
+                                            color: HopStyle.text
+                                            font.pixelSize: 16
+                                            font.weight: Font.Medium
+                                            wrapMode: Text.Wrap
+                                        }
+                                        Label {
+                                            Layout.fillWidth: true
+                                            text: root.mobileSubtitleRoles.map(role => tableRow.modelData[role] || "").filter(value => value.length).join(" · ")
+                                            visible: text.length > 0
+                                            textFormat: Text.PlainText
+                                            color: HopStyle.muted
+                                            font.pixelSize: 14
+                                            wrapMode: Text.Wrap
+                                        }
+                                    }
+                                    HopRefreshButton {
+                                        visible: root.hasRefreshAction && tableRow.modelData.sourceRule === true
+                                        enabled: root.editingEnabled && root.removalEnabled && !tableRow.modelData.updating
+                                        onClicked: root.refreshRequested(tableRow.index)
+                                    }
+                                    Item {
+                                        objectName: root.objectName + "Drag_" + tableRow.index
+                                        Layout.preferredWidth: 48
+                                        Layout.preferredHeight: 48
+                                        enabled: root.movementEnabled
+                                        opacity: enabled ? 1 : 0.38
+                                        activeFocusOnTab: true
+                                        Accessible.role: Accessible.Button
+                                        Accessible.name: qsTr("Переместить")
+                                        Accessible.description: qsTr("Перетащите для изменения порядка")
+                                        Keys.onUpPressed: if (tableRow.index > 0) root.moveRequested(tableRow.index, -1)
+                                        Keys.onDownPressed: if (tableRow.index + 1 < root.count) root.moveRequested(tableRow.index, 1)
+                                        Column {
+                                            anchors.centerIn: parent
+                                            spacing: 4
+                                            Repeater {
+                                                model: 3
+                                                Rectangle { width: 20; height: 2; radius: 1; color: HopStyle.muted }
+                                            }
+                                        }
+                                        DragHandler {
+                                            id: reorderDrag
+                                            target: null
+                                            enabled: root.movementEnabled
+                                            xAxis.enabled: false
+                                            grabPermissions: PointerHandler.CanTakeOverFromAnything | PointerHandler.ApprovesCancellation
+                                            onActiveChanged: {
+                                                if (active) {
+                                                    mobileSwipe.swipe.close();
+                                                    root.beginDrag(tableRow.index, centroid.scenePosition.y);
+                                                } else root.finishDrag();
+                                            }
+                                            onCentroidChanged: if (active) root.updateDrag(centroid.scenePosition.y)
+                                            onCanceled: root.cancelDrag()
+                                        }
+                                    }
+                                }
+                                Loader {
+                                    Layout.fillWidth: true
+                                    active: HopStyle.mobile && tableRow.modelData.sourceRule === true && root.mobileCheckboxColumn !== null
+                                    sourceComponent: HopCheckBox {
+                                        text: root.mobileCheckboxColumn ? root.mobileCheckboxColumn.title : ""
+                                        checked: Boolean(tableRow.modelData[root.mobileCheckboxColumn.role])
+                                        enabled: root.editingEnabled && root.removalEnabled
+                                        onClicked: {
+                                            root.cellToggled(tableRow.index, root.mobileCheckboxColumn.role, checked)
+                                            checked = Qt.binding(function() { return Boolean(tableRow.modelData[root.mobileCheckboxColumn.role]) })
+                                        }
+                                    }
+                                }
+                                Label {
+                                    Layout.fillWidth: true
+                                    visible: root.mobileDetailRole.length > 0 && text.length > 0
+                                    text: tableRow.modelData[root.mobileDetailRole] || ""
+                                    color: HopStyle.muted
+                                    font.pixelSize: 12
+                                    wrapMode: Text.Wrap
                                 }
                             }
                         }
-                        Label {
-                            Layout.fillWidth: true
-                            visible: root.mobileDetailRole.length > 0 && text.length > 0
-                            text: tableRow.modelData[root.mobileDetailRole] || ""
-                            color: HopStyle.muted
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
-                        }
+                    }
+                    Rectangle {
+                        visible: HopStyle.mobile && root.dragIndex >= 0 && root.dropIndex !== root.dragIndex && root.dropIndex === tableRow.index
+                        width: parent.width
+                        height: 3
+                        y: root.dropIndex < root.dragIndex ? -5 : parent.height + 2
+                        color: HopStyle.accent
                     }
                     Rectangle {
                         visible: !HopStyle.mobile

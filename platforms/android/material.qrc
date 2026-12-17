@@ -24,6 +24,7 @@
   <qresource prefix="/images/hop/material">
     <file alias="refresh.svg">qml/icons/refresh.svg</file>
     <file alias="add.svg">qml/icons/add.svg</file>
+    <file alias="delete.svg">qml/icons/delete.svg</file>
     <file alias="arrow_downward.svg">qml/icons/arrow_downward.svg</file>
     <file alias="arrow_upward.svg">qml/icons/arrow_upward.svg</file>
     <file alias="close.svg">qml/icons/close.svg</file>

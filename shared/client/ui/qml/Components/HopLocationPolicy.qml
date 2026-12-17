@@ -24,6 +24,52 @@ ColumnLayout {
         onActivated: if (root.catalog)
             root.catalog.mode = root.modeValues[currentIndex]
     }
+    HopSettingsGroup {
+        objectName: "hopNetworkSelectionGroup"
+        title: qsTr("Смена сети")
+        visible: HopStyle.mobile
+        Layout.fillWidth: true
+        ColumnLayout {
+            anchors.fill: parent
+            spacing: 10
+            HopSwitch {
+                objectName: "hopSwitchOnNetworkChange"
+                Layout.fillWidth: true
+                text: qsTr("Выбирать локацию при смене сети")
+                checked: root.catalog ? root.catalog.switchOnNetworkChange : false
+                enabled: root.catalog !== null
+                onClicked: {
+                    root.catalog.switchOnNetworkChange = checked
+                    checked = Qt.binding(function() { return root.catalog.switchOnNetworkChange })
+                }
+            }
+            Label {
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: HopStyle.muted
+                text: qsTr("При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.")
+            }
+            HopComboBox {
+                id: restrictedMode
+                objectName: "hopRestrictedNetworkMode"
+                visible: !root.catalog || !root.catalog.switchOnNetworkChange || root.catalog.mode < 2
+                Layout.fillWidth: true
+                model: [qsTr("Обычное подключение"), qsTr("Только профили обхода белых списков"), qsTr("Автоматически при недоступности")]
+                currentIndex: root.catalog ? root.catalog.restrictedMode : 0
+                enabled: root.catalog !== null && !(root.catalog.switchOnNetworkChange && root.catalog.mode >= 2) && !root.selectionLocked
+                onActivated: if (root.catalog) root.catalog.restrictedMode = currentIndex
+            }
+            Label {
+                visible: restrictedMode.visible
+                Layout.fillWidth: true
+                wrapMode: Text.WordWrap
+                color: HopStyle.muted
+                text: root.catalog && root.catalog.restrictedMode === 2
+                    ? qsTr("Сначала обычные локации, затем отмеченные профили обхода из автопула.")
+                    : qsTr("Профили обхода отмечаются в меню локации.")
+            }
+        }
+    }
     GridLayout {
         columns: HopStyle.mobile && root.width >= 320 ? 2 : 1
         Layout.alignment: Qt.AlignLeft

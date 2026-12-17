@@ -478,7 +478,11 @@ ApplicationWindow {
             Label { text: "Автопереключение"; color: HopStyle.text; font.pixelSize: 22 }
             HopLocationPolicy {
                 Layout.fillWidth: true; Layout.fillHeight: true
-                catalog: QtObject { property int mode: 0; property string selectedId: ""; property var selectedEntry: ({}); property var countries: []; property var priorities: [] }
+                catalog: QtObject {
+                    property int mode: 0; property string selectedId: ""; property var selectedEntry: ({})
+                    property var countries: []; property var priorities: []
+                    property bool switchOnNetworkChange: false; property int restrictedMode: 0
+                }
             }
         }
     }

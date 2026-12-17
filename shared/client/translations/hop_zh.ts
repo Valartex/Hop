@@ -390,6 +390,14 @@
     </context>
     <context>
         <name>HopLocationPolicy</name>
+        <message><source>Выбирать локацию при смене сети</source><translation>切换网络时选择节点</translation></message>
+        <message><source>При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.</source><translation>自动选择时，Wi-Fi 使用普通节点，移动网络使用自动池中的绕过配置。</translation></message>
+        <message><source>Обычное подключение</source><translation>正常连接</translation></message>
+        <message><source>Только профили обхода белых списков</source><translation>仅使用白名单绕过配置</translation></message>
+        <message><source>Автоматически при недоступности</source><translation>不可用时自动切换</translation></message>
+        <message><source>Сначала обычные локации, затем отмеченные профили обхода из автопула.</source><translation>先尝试普通节点，再尝试自动池中标记的绕过配置。</translation></message>
+        <message><source>Профили обхода отмечаются в меню локации.</source><translation>在节点菜单中标记绕过配置。</translation></message>
+        <message><source>Смена сети</source><translation>网络切换</translation></message>
         <message>
             <location filename="../ui/qml/Components/HopLocationPolicy.qml" line="+17" />
             <source>Ручной выбор</source>
@@ -2125,6 +2133,8 @@ Remove the server from the app to continue.</source>
     </context>
     <context>
         <name>HopOrderTable</name>
+        <message><source>Переместить</source><translation>移动</translation></message>
+        <message><source>Перетащите для изменения порядка</source><translation>拖动以调整顺序</translation></message>
         <message><source>Действия</source><translation>操作</translation></message>
         <message>
             <source>Выше</source>

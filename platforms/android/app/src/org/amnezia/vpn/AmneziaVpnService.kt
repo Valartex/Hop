@@ -152,13 +152,13 @@ open class AmneziaVpnService : VpnService() {
                         val messenger = IpcMessenger(msg.replyTo, clientName)
                         clientMessengers[msg.replyTo] = messenger
                         Log.d(TAG, "Messenger client '$clientName' was registered")
-                        // if (clientName == ACTIVITY_MESSENGER_NAME && isConnected) launchSendingStatistics()
+                        launchTrafficStatsUpdate()
                     }
 
                     Action.UNREGISTER_CLIENT -> {
                         clientMessengers.remove(msg.replyTo)?.let {
                             Log.d(TAG, "Messenger client '${it.name}' was unregistered")
-                            // if (it.name == ACTIVITY_MESSENGER_NAME) stopSendingStatistics()
+                            launchTrafficStatsUpdate()
                         }
                     }
 
@@ -343,10 +343,10 @@ open class AmneziaVpnService : VpnService() {
     }
 
     private fun registerScreenStateBroadcastReceivers() {
-        if (serviceNotification.isNotificationEnabled()) {
+        if (screenOnReceiver == null) {
             Log.d(TAG, "Register screen state broadcast receivers")
             screenOnReceiver = registerBroadcastReceiver(Intent.ACTION_SCREEN_ON) {
-                if (isConnected && serviceNotification.isNotificationEnabled()) startTrafficStatsUpdateJob()
+                launchTrafficStatsUpdate()
             }
 
             screenOffReceiver = registerBroadcastReceiver(Intent.ACTION_SCREEN_OFF) {
@@ -452,15 +452,14 @@ open class AmneziaVpnService : VpnService() {
 
     @MainThread
     private fun disableNotification() {
-        unregisterScreenStateBroadcastReceivers()
-        stopTrafficStatsUpdateJob()
+        launchTrafficStatsUpdate()
     }
 
     @MainThread
     private fun launchTrafficStatsUpdate() {
         stopTrafficStatsUpdateJob()
         if (isConnected &&
-            serviceNotification.isNotificationEnabled() &&
+            (clientMessengers.isNotEmpty() || serviceNotification.isNotificationEnabled()) &&
             getSystemService<PowerManager>()?.isInteractive != false
         ) {
             Log.v(TAG, "Launch traffic stats update")
@@ -471,7 +470,7 @@ open class AmneziaVpnService : VpnService() {
 
     @MainThread
     private fun startTrafficStatsUpdateJob() {
-        if (trafficStatsUpdateJob == null && trafficStats.isSupported()) {
+        if (trafficStatsUpdateJob == null) {
             Log.d(TAG, "Start traffic stats update")
             trafficStatsUpdateJob = mainScope.launch {
                 while (true) {
@@ -482,10 +481,9 @@ open class AmneziaVpnService : VpnService() {
                             }
                         }
                     }
-                    trafficStats.getSpeed().let { speed ->
-                        if (isConnected) {
-                            serviceNotification.updateSpeed(speed)
-                        }
+                    // Счётчики протокола для GUI не зависят от поддержки tun0 и разрешения уведомлений.
+                    if (isConnected && serviceNotification.isNotificationEnabled() && trafficStats.isSupported()) {
+                        serviceNotification.updateSpeed(trafficStats.getSpeed())
                     }
                     delay(TRAFFIC_STATS_UPDATE_TIMEOUT)
                 }
