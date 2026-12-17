@@ -1,39 +1,119 @@
-# Hop
+<div align="center">
+  <img src="docs/hop/images/hop.png" alt="Hop" width="88" height="88">
+  <h1>Hop</h1>
+  <p><strong>Your VPN subscriptions in one app.</strong></p>
+  <p>Supports VLESS / Reality and AmneziaWG.<br>Choose your servers, set routing rules, and switch locations automatically.</p>
+  <p>
+    <a href="#download"><img src="docs/hop/images/status.svg" alt="In development"></a>
+    <a href="#download"><img src="docs/hop/images/platforms.svg" alt="Windows and Android"></a>
+    <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="GPLv3 license"></a>
+  </p>
+  <p><strong>English</strong> · <a href="README_RU.md">Русский</a></p>
+  <p><a href="https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi"><strong>Download for Windows</strong></a> · <a href="#features">Features</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/Valartex/Hop/issues">Feedback</a></p>
+</div>
 
-VPN-клиент для Windows на C++ / Qt 6 / QML, основанный на Amnezia VPN.
-Текущая проверенная локальная версия: **0.2.0.20**. Проект находится в разработке.
+<p align="center">
+  <img src="docs/hop/images/hero-demo-en.webp" alt="Hop interface demo: choosing a location, connecting, response time, and VPN and direct download and upload speeds" width="1000">
+</p>
 
-## Возможности
+## Why Hop
 
-- Подписки и локации VLESS / Reality и AmneziaWG.
-- Маршрутизация по доменам, IP, GeoIP и GeoSite.
-- Автоматическое переключение локаций с настройкой приоритетов и порога задержки.
-- Проверка доступности и недельная история времени ответа.
-- Интерфейс на русском, английском и китайском языках.
+- **Subscriptions in one list.** Keep connections from different VPN services
+  together and search for the location you need.
+- **Your rules for websites.** Choose which sites use VPN, connect directly,
+  or are blocked.
+- **Backup when a connection drops.** Pin one location or choose the order
+  in which Hop should try other servers if the connection fails.
+- **Connection statistics.** Check location availability and see how
+  response times have changed over the past seven days.
 
-## Работа с исходниками
+## Download
 
-```powershell
-git clone --recurse-submodules https://github.com/Valartex/Hop.git
-cd Hop
-```
+| Platform | Download |
+| --- | --- |
+| Windows x64 | [Installer 0.2.56](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi) |
+| Android | In development |
+| macOS, Linux, iOS | Not available yet |
 
-Сборка Windows: [hop/scripts/build-windows.ps1](hop/scripts/build-windows.ps1).
-Скрипт использует MSVC 2022, Qt 6.10.1, Python, CMake, Ninja, Conan, Go и Zig;
-пути к локальным инструментам настраиваются через переменные `HOP_*`
-в [enter-build-env.ps1](hop/scripts/enter-build-env.ps1).
-Ручная сборка CI описана в [.github/workflows/hop-windows.yml](.github/workflows/hop-windows.yml).
-Унаследованные workflow публикации не запускаются автоматически при push.
+[Changelog](CHANGELOG.md)
 
-Текущее состояние, проверки и ограничения: [HOP.md](HOP.md).
-План работ: [docs/hop/roadmap.md](docs/hop/roadmap.md).
+## Features
 
-Локальные сборки, инструменты, журналы, данные подписок и результаты VM-проверок
-в репозиторий не включаются. Готовые релизы пока не публикуются.
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/connections-demo-en.webp" alt="Find a location" width="440">
+      <p><strong>Find a location</strong><br>Search by location or subscription name and choose a server to connect to.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/pool-demo-en.webp" alt="Keep a reserve ready" width="440">
+      <p><strong>Keep a reserve ready</strong><br>Put backup servers in order so Hop can use them if the connection drops.</p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/routes-demo-en.webp" alt="Choose how sites connect" width="440">
+      <p><strong>Choose how sites connect</strong><br>Set exceptions for sites that should use VPN or connect directly.</p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/hop/images/history-demo-en.webp" alt="See connection history" width="440">
+      <p><strong>See connection history</strong><br>Response times and failed checks help you judge a location’s stability.</p>
+    </td>
+  </tr>
+</table>
 
-## Основа и лицензия
+The interface is available in English, Russian, and Chinese.
 
-Upstream: [amnezia-vpn/amnezia-client](https://github.com/amnezia-vpn/amnezia-client).
-Исходный README сохранён в [docs/upstream/README.amnezia.md](docs/upstream/README.amnezia.md).
-Лицензия проекта — [GPLv3](LICENSE); уведомления о сторонних компонентах —
-[THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+## Getting started
+
+In **Connections**, add a subscription, access key, or configuration file
+and choose a location. Set website exceptions in **Routes** and configure
+backup servers in **Auto-switching**.
+
+## FAQ
+
+<details>
+<summary><strong>Do I need a separate VPN subscription?</strong></summary>
+
+Yes, or a configuration for your own server. Hop works with your connections;
+it does not provide VPN access on its own.
+
+</details>
+
+<details>
+<summary><strong>Will Hop switch servers automatically?</strong></summary>
+
+Manual mode uses only the selected location. Automatic modes follow the rules
+you choose. A working connection is kept even if a faster server becomes available.
+
+</details>
+
+<details>
+<summary><strong>What happens if the VPN connection drops?</strong></summary>
+
+On Windows, traffic assigned to VPN is blocked until the connection recovers.
+Sites configured for direct access keep working. Disconnecting VPN or closing
+Hop normally turns protection off; it does not apply before Hop starts.
+
+IPv6 is blocked during the VPN session. IPv6 tunneling is not supported yet.
+
+</details>
+
+## Feedback
+
+[Report a problem or suggest an improvement](https://github.com/Valartex/Hop/issues).
+Do not post subscription URLs, access keys, or passwords.
+
+## License
+
+Hop is based on [Amnezia VPN](https://github.com/amnezia-vpn/amnezia-client)
+and licensed under [GPLv3](LICENSE).
+[Third-party notices](THIRD_PARTY_LICENSES.md).
+
+<details>
+<summary>Build from source</summary>
+
+[Windows](docs/hop/build.md) · [Android](platforms/android/README.md) ·
+[Architecture](docs/hop/architecture.md)
+
+</details>
