@@ -20,6 +20,7 @@ TrafficPolicyController::TrafficPolicyController(SecureQSettings *settings, Rout
     const bool migrate = bytes.isEmpty() && !legacyPolicy.isEmpty();
     if (migrate) { m_policy = legacyPolicy; m_enabled = true; }
     bool resetCategories = false;
+#ifndef Q_OS_ANDROID
     if (!corrupt && !bytes.isEmpty()) {
         for (const auto &value : m_policy.value(QStringLiteral("rules")).toArray()) {
             const auto kind = value.toObject().value(QStringLiteral("kind")).toString();
@@ -31,6 +32,7 @@ TrafficPolicyController::TrafficPolicyController(SecureQSettings *settings, Rout
             m_enabled = false;
         }
     }
+#endif
     if (corrupt) { m_enabled = true; m_policy.insert(QStringLiteral("default"), QStringLiteral("invalid")); }
     m_notifiedRules = rules();
     m_notifiedDefaultTarget = defaultTarget();

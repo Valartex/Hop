@@ -87,12 +87,29 @@ PageType {
                 ColumnLayout {
                     anchors.fill: parent
                     spacing: 12
+                    HopSwitch {
+                        objectName: "hopSwitchOnNetworkChange"
+                        Layout.fillWidth: true
+                        text: qsTr("Выбирать локацию при смене сети")
+                        checked: root.locations ? root.locations.switchOnNetworkChange : false
+                        enabled: root.locations !== null
+                        onClicked: {
+                            root.locations.switchOnNetworkChange = checked
+                            checked = Qt.binding(function() { return root.locations.switchOnNetworkChange })
+                        }
+                    }
+                    Label {
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: HopStyle.muted
+                        text: qsTr("При автовыборе: Wi-Fi — обычные локации, мобильная сеть — обход белых списков. Учитываются порядок и исключения автопула. Если подходящих локаций нет, сохраняется текущая.")
+                    }
                     HopComboBox {
                         objectName: "hopRestrictedNetworkMode"
                         Layout.fillWidth: true
                         model: [qsTr("Обычное подключение"), qsTr("Только профили обхода белых списков"), qsTr("Автоматически при недоступности")]
                         currentIndex: root.locations ? root.locations.restrictedMode : 0
-                        enabled: root.locations !== null && !ConnectionController.isConnected && !ConnectionController.isConnectionInProgress && !ConnectionController.isDisconnecting
+                        enabled: root.locations !== null && !(root.locations.switchOnNetworkChange && root.locations.mode >= 2) && !ConnectionController.isConnected && !ConnectionController.isConnectionInProgress && !ConnectionController.isDisconnecting
                         onActivated: if (root.locations) root.locations.restrictedMode = currentIndex
                     }
                     Label {

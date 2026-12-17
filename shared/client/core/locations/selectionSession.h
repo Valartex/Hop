@@ -15,10 +15,12 @@ class SelectionSession : public QObject {
     Q_PROPERTY(QString activeId READ activeId NOTIFY changed)
     Q_PROPERTY(bool verified READ verified NOTIFY changed)
     Q_PROPERTY(bool restrictedActive READ restrictedActive NOTIFY changed)
+    Q_PROPERTY(QString networkSwitchWarning READ networkSwitchWarning NOTIFY changed)
 public:
     // Номера состояний в журнале сохраняются после удаления этапа обновления подписки.
     enum State { Stopped, Preparing, Verifying, Healthy, Suspending, Backoff, Selecting = 7 };
     Q_ENUM(State)
+    enum NetworkType { UnknownNetwork, WifiNetwork, CellularNetwork, OtherNetwork };
     struct Timing { int healthMs = 15000; int retryMs = 30000; int attemptMs = 150000; unsigned failures = 3; int switchMs = 1000; int startupMs = 180000; };
     explicit SelectionSession(LocationCatalog *catalog, QObject *parent = nullptr);
     SelectionSession(LocationCatalog *catalog, Timing timing, QObject *parent);
@@ -28,6 +30,7 @@ public:
     State state() const { return m_state; }
     bool verified() const { return m_running && m_state == Healthy; }
     bool restrictedActive() const { return m_running && m_restrictedPhase; }
+    QString networkSwitchWarning() const { return m_networkSwitchWarning; }
     QString token() const { return QString::number(m_generation); }
     void start();
     void stop();
@@ -40,7 +43,7 @@ public:
     void setLatencyPolicy(int durationMs, int thresholdMs);
     void candidatesMeasured(const QString &token, const QVariantMap &statuses);
     void setNetworkOnline(bool online);
-    void networkChanged();
+    void networkChanged(NetworkType type = UnknownNetwork);
     void restartCurrent();
 signals:
     void changed();
@@ -50,10 +53,14 @@ signals:
     void healthRequested(const QString &id, const QString &token);
     void locationHealth(const QString &id, const QString &state);
     void candidateChecksRequested(const QStringList &ids, const QString &token);
+    void networkSwitchUnavailable(const QString &message);
 protected:
     void stopWithFailure(const QString &reason);
 private:
     QStringList networkCandidates() const;
+    QStringList allowedCandidates() const;
+    bool usesNetworkSelection() const;
+    void applyNetworkSelection();
     void beginNext();
     void openNext();
     void failed(const QString &reason);
@@ -65,6 +72,10 @@ private:
     bool m_running = false;
     bool m_networkOnline = true;
     bool m_restrictedPhase = false;
+    NetworkType m_networkType = UnknownNetwork;
+    bool m_keepNetworkLocation = false;
+    bool m_networkSelectionActive = false;
+    QString m_networkSwitchWarning;
     QString m_preferred;
     QString m_active, m_status;
     quint64 m_generation = 0;

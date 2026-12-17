@@ -1163,6 +1163,14 @@
     <context>
         <name>PageSettingsHop</name>
         <message>
+            <source>Выбирать локацию при смене сети</source>
+            <translation>切换网络时选择节点</translation>
+        </message>
+        <message>
+            <source>При автовыборе: Wi-Fi — обычные локации, мобильная сеть — обход белых списков. Учитываются порядок и исключения автопула. Если подходящих локаций нет, сохраняется текущая.</source>
+            <translation>自动选择时，Wi-Fi 使用普通节点，移动网络使用白名单绕过节点。遵循自动池的顺序和排除设置。如果没有合适的节点，则保留当前节点。</translation>
+        </message>
+        <message>
             <location filename="../ui/qml/Pages2/PageSettingsHop.qml" line="+31" />
             <source>Настройки</source>
             <translation>设置</translation>

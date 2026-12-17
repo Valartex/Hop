@@ -60,6 +60,7 @@ LocationCatalog::LocationCatalog(SecureServersRepository *servers, SecureQSettin
         const auto saved = QJsonDocument::fromJson(bytes).object();
         m_mode = saved.value(QStringLiteral("mode")).toInt(Manual);
         m_restrictedMode = qBound(0, saved.value(QStringLiteral("restrictedMode")).toInt(), 2);
+        m_switchOnNetworkChange = saved.value(QStringLiteral("switchOnNetworkChange")).toBool(false);
         for (const auto &value : saved.value(QStringLiteral("restrictedLocations")).toArray()) {
             const auto id = value.toString();
             if (!id.isEmpty() && id.size() <= 512 && m_restrictedLocations.size() < 16384) { m_restrictedLocations.insert(id); }
@@ -285,6 +286,7 @@ void LocationCatalog::save()
     m_settings->setValue(policyKey, QJsonDocument(QJsonObject { { QStringLiteral("version"), 1 }, { QStringLiteral("mode"), m_mode },
         { QStringLiteral("selected"), m_selected }, { QStringLiteral("priorities"), m_priorities },
         { QStringLiteral("restrictedMode"), m_restrictedMode }, { QStringLiteral("restrictedLocations"), restricted },
+        { QStringLiteral("switchOnNetworkChange"), m_switchOnNetworkChange },
         { QStringLiteral("excluded"), excluded } }).toJson(QJsonDocument::Compact));
     emit policyChanged();
 }
@@ -413,6 +415,12 @@ QStringList LocationCatalog::candidateIds() const
         }
     }
     return result;
+}
+void LocationCatalog::setSwitchOnNetworkChange(bool enabled)
+{
+    if (m_switchOnNetworkChange == enabled) { return; }
+    m_switchOnNetworkChange = enabled;
+    save();
 }
 void LocationCatalog::setRestrictedMode(int mode)
 {

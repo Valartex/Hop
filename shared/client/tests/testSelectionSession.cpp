@@ -15,6 +15,167 @@ class TestSelectionSession : public QObject {
     }
     static hop::SelectionSession::Timing timing() { return { 10000, 10000, 10000, 3, 0 }; }
 private slots:
+    void networkSelectionRoundTrip_data()
+    {
+        QTest::addColumn<int>("mode");
+        QTest::newRow("pool") << int(hop::LocationCatalog::Automatic);
+        QTest::newRow("all-ordered") << int(hop::LocationCatalog::AllOrdered);
+        QTest::newRow("all-fastest") << int(hop::LocationCatalog::AllFastest);
+    }
+    void networkSelectionRoundTrip()
+    {
+        QFETCH(int, mode);
+        SecureQSettings settings("Hop-Network-" + QUuid::createUuid().toString(), "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("b"); catalog.toggleLocation("a"); catalog.setMode(mode);
+        catalog.setRestrictedLocation("b", true); catalog.setRestrictedMode(1);
+        catalog.setSwitchOnNetworkChange(true); catalog.select("b");
+        const auto priorities = catalog.priorities();
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        session.setLatencyPolicy(60000, 1500);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        QSignalSpy checks(&session, &hop::SelectionSession::candidateChecksRequested);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        QCOMPARE(attempts.count(), 0);
+        session.start();
+        if (catalog.allLocations()) { session.candidatesMeasured(session.token(), {}); }
+        QCOMPARE(attempts.count(), 1);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        session.transportConnected(session.token()); session.healthResult(session.token(), true, true, true, 100);
+        const auto oldToken = session.token();
+        session.setNetworkOnline(false);
+        session.networkChanged(hop::SelectionSession::CellularNetwork);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        session.healthResult(oldToken, true);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(session.state(), hop::SelectionSession::Backoff);
+        session.setNetworkOnline(true);
+        if (catalog.allLocations()) {
+            QCOMPARE(checks.last().first().toStringList(), QStringList { QStringLiteral("b") });
+            session.candidatesMeasured(session.token(), {});
+        }
+        QCOMPARE(attempts.count(), 2);
+        QCOMPARE(session.activeId(), QStringLiteral("b"));
+        QVERIFY(session.restrictedActive());
+        session.transportConnected(session.token()); session.healthResult(session.token(), true, true, true, 100);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        session.suspended(session.token(), true);
+        QTRY_VERIFY(session.state() != hop::SelectionSession::Suspending);
+        if (catalog.allLocations()) { session.candidatesMeasured(session.token(), {}); }
+        QCOMPARE(attempts.count(), 3);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        QVERIFY(!session.restrictedActive());
+        QCOMPARE(catalog.priorities(), priorities);
+        QCOMPARE(catalog.mode(), mode);
+        session.stop();
+    }
+    void networkSelectionEmptyPoolKeepsHealthyTunnel()
+    {
+        SecureQSettings settings("Hop-Network-Empty", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(hop::LocationCatalog::Automatic);
+        catalog.setRestrictedLocation("b", true); catalog.setExcluded("b", true); catalog.setSwitchOnNetworkChange(true);
+        auto retry = timing(); retry.retryMs = 10;
+        hop::SelectionSession session(&catalog, retry, nullptr);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
+        QSignalSpy warnings(&session, &hop::SelectionSession::networkSwitchUnavailable);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        session.start(); session.transportConnected(session.token()); session.healthResult(session.token(), true);
+        const auto token = session.token();
+        session.networkChanged(hop::SelectionSession::CellularNetwork);
+        QCOMPARE(session.state(), hop::SelectionSession::Healthy);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        QCOMPARE(session.token(), token);
+        QCOMPARE(suspends.count(), 0);
+        QCOMPARE(attempts.count(), 1);
+        QCOMPARE(warnings.count(), 1);
+        QVERIFY(!session.networkSwitchWarning().isEmpty());
+        // Если сохранённый туннель всё же потерян, повторяется та же локация.
+        session.transportFailed(token, "lost"); session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        session.stop();
+    }
+    void networkSelectionRespectsManualModeAndDisabledOption_data()
+    {
+        QTest::addColumn<bool>("enabled"); QTest::addColumn<int>("mode");
+        QTest::newRow("manual") << true << int(hop::LocationCatalog::Manual);
+        QTest::newRow("disabled") << false << int(hop::LocationCatalog::Automatic);
+    }
+    void networkSelectionRespectsManualModeAndDisabledOption()
+    {
+        QFETCH(bool, enabled); QFETCH(int, mode);
+        SecureQSettings settings("Hop-Network-Disabled-" + QUuid::createUuid().toString(), "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(mode);
+        catalog.setRestrictedLocation("b", true); catalog.setSwitchOnNetworkChange(enabled); catalog.select("a");
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        session.start(); session.transportConnected(session.token()); session.healthResult(session.token(), true);
+        session.networkChanged(hop::SelectionSession::CellularNetwork); session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        QVERIFY(session.networkSwitchWarning().isEmpty());
+        session.stop();
+    }
+    void rapidNetworkSelectionAndCancelIgnoreOldCallbacks()
+    {
+        SecureQSettings settings("Hop-Network-Rapid", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(hop::LocationCatalog::Automatic);
+        catalog.setRestrictedLocation("b", true); catalog.setSwitchOnNetworkChange(true);
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        session.start();
+        session.networkChanged(hop::SelectionSession::CellularNetwork);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        const auto token = session.token();
+        session.stop(); session.transportConnected(token); session.healthResult(token, true);
+        session.networkChanged(hop::SelectionSession::CellularNetwork); session.suspended(token, true);
+        QVERIFY(!session.running());
+        QCOMPARE(attempts.count(), 2);
+    }
+    void networkSelectionOptionPersistsAndDefaultsOff()
+    {
+        SecureQSettings settings("Hop-Network-Persist", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        {
+            hop::LocationCatalog catalog(&servers, &settings);
+            QVERIFY(!catalog.switchOnNetworkChange());
+            catalog.setSwitchOnNetworkChange(true);
+        }
+        hop::LocationCatalog restored(&servers, &settings);
+        QVERIFY(restored.switchOnNetworkChange());
+    }
+    void networkSelectionCanBeEnabledDuringConnection()
+    {
+        SecureQSettings settings("Hop-Network-Live", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("a"); catalog.toggleLocation("b"); catalog.setMode(hop::LocationCatalog::Automatic);
+        catalog.setRestrictedLocation("b", true); catalog.select("a");
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        session.networkChanged(hop::SelectionSession::CellularNetwork);
+        session.start(); session.transportConnected(session.token()); session.healthResult(session.token(), true);
+        catalog.setSwitchOnNetworkChange(true);
+        QCOMPARE(session.state(), hop::SelectionSession::Suspending);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.count(), 2);
+        QCOMPARE(session.activeId(), QStringLiteral("b"));
+        session.stop();
+    }
     void failedSelectedHttpLocationSwitchesDirectlyToOtherSubscription()
     {
         SecureQSettings settings("Hop-Direct-Failover", "memory", nullptr, true, false);

@@ -16,9 +16,10 @@
 namespace hop {
 namespace {
 #ifdef Q_OS_ANDROID
-QString physicalNetworkIdentity()
+QJsonObject physicalNetworkState()
 {
-    return QJniObject::callStaticObjectMethod("org/amnezia/vpn/HopNetworkTasks", "networkIdentity", "()Ljava/lang/String;").toString();
+    const auto state = QJniObject::callStaticObjectMethod("org/amnezia/vpn/HopNetworkTasks", "networkState", "()Ljava/lang/String;").toString();
+    return QJsonDocument::fromJson(state.toUtf8()).object();
 }
 #endif
 
@@ -26,7 +27,7 @@ bool hasNetworkForVpn()
 {
 #ifdef Q_OS_ANDROID
     // Ограниченная сеть может не пройти проверку интернета Android и всё же пропускать трафик к VPN.
-    return !physicalNetworkIdentity().isEmpty();
+    return !physicalNetworkState().value(QStringLiteral("identity")).toString().isEmpty();
 #else
     const auto *network = QNetworkInformation::instance();
     return !network || network->reachability() != QNetworkInformation::Reachability::Disconnected;
@@ -50,17 +51,27 @@ LocationCoordinator::LocationCoordinator(LocationCatalog *catalog, SecureServers
 #endif
     m_clock.start();
 #ifdef Q_OS_ANDROID
-    m_networkIdentity = physicalNetworkIdentity();
-    setNetworkOnline(!m_networkIdentity.isEmpty());
     m_networkChangeTimer.setInterval(2000);
-    connect(&m_networkChangeTimer, &QTimer::timeout, this, [this]() {
-        const auto current = physicalNetworkIdentity();
-        if (current == m_networkIdentity) { return; }
-        m_networkIdentity = current;
-        setNetworkOnline(!current.isEmpty());
+    const auto updateNetwork = [this]() {
+        const auto current = physicalNetworkState();
+        const auto identity = current.value(QStringLiteral("identity")).toString();
+        const auto transport = current.value(QStringLiteral("transport")).toString();
+        if (identity.isEmpty()) {
+            setNetworkOnline(false);
+            return;
+        }
+        const auto key = identity + QLatin1Char(':') + transport;
+        if (key == m_networkIdentity) { setNetworkOnline(true); return; }
+        m_networkIdentity = key;
+        const auto type = transport == QStringLiteral("wifi") ? WifiNetwork
+            : transport == QStringLiteral("cellular") ? CellularNetwork : OtherNetwork;
+        // Новая политика выбирается до возобновления попытки после пропадания сети.
+        networkChanged(type);
+        setNetworkOnline(true);
         emit physicalNetworkChanged();
-        networkChanged();
-    });
+    };
+    updateNetwork();
+    connect(&m_networkChangeTimer, &QTimer::timeout, this, updateNetwork);
     m_networkChangeTimer.start();
 #endif
     connect(vpn, &VpnConnection::trafficRatesChanged, this, [this](double down, double up, double directDown, double directUp) {

@@ -23,8 +23,12 @@ SelectionSession::SelectionSession(LocationCatalog *catalog, Timing timing, QObj
         }
     });
     connect(catalog, &LocationCatalog::policyChanged, this, [this]() {
+        if (m_running && m_networkSelectionActive != usesNetworkSelection()) {
+            networkChanged(m_networkType);
+            return;
+        }
         if (m_running && m_state == Healthy && m_catalog->automatic()
-            && !m_catalog->candidateIds().contains(m_active)) { failed(tr("Локация исключена из автопула")); }
+            && !allowedCandidates().contains(m_active)) { failed(tr("Локация исключена из автопула")); }
     });
     connect(&m_healthTimer, &QTimer::timeout, this, [this]() {
         if (m_running && (m_state == Healthy || m_state == Verifying)) { emit healthRequested(m_active, token()); }
@@ -59,6 +63,7 @@ void SelectionSession::start()
     m_running = true;
     m_restrictedPhase = m_catalog->restrictedMode() == 1;
     m_active.clear();
+    applyNetworkSelection();
     m_startupTimer.start(m_timing.startupMs);
     m_attempted.clear();
     m_badLatency.invalidate();
@@ -77,11 +82,22 @@ void SelectionSession::stop()
     m_attempted.clear();
     m_active.clear();
     m_preferred.clear();
+    m_keepNetworkLocation = false;
+    m_networkSwitchWarning.clear();
     setState(Stopped, {});
     emit disconnectRequested();
 }
 QStringList SelectionSession::networkCandidates() const
 {
+    if (usesNetworkSelection()) {
+        if (m_keepNetworkLocation) {
+            const auto target = m_catalog->entry(m_active);
+            return target && target->enabled ? QStringList { m_active } : QStringList {};
+        }
+        auto ids = m_catalog->candidateIds();
+        ids.removeIf([this](const QString &id) { return m_catalog->isRestrictedLocation(id) != m_restrictedPhase; });
+        return ids;
+    }
     if (!m_catalog->automatic() && !m_active.isEmpty()) {
         // Ручные повторы сохраняют исходную локацию, даже если выбор в каталоге уже изменился.
         const auto target = m_catalog->entry(m_active);
@@ -91,11 +107,40 @@ QStringList SelectionSession::networkCandidates() const
     return m_catalog->networkCandidateIds(m_restrictedPhase);
 }
 
+bool SelectionSession::usesNetworkSelection() const
+{
+    return m_catalog->switchOnNetworkChange() && m_catalog->automatic()
+        && (m_networkType == WifiNetwork || m_networkType == CellularNetwork);
+}
+
+QStringList SelectionSession::allowedCandidates() const
+{
+    return usesNetworkSelection() ? networkCandidates() : m_catalog->candidateIds();
+}
+
+void SelectionSession::applyNetworkSelection()
+{
+    m_networkSelectionActive = usesNetworkSelection();
+    m_keepNetworkLocation = false;
+    m_networkSwitchWarning.clear();
+    if (!usesNetworkSelection()) { return; }
+    m_restrictedPhase = m_networkType == CellularNetwork;
+    if (!networkCandidates().isEmpty()) { return; }
+    // При пустом пуле сохраняем цель, в том числе во время восстановления сети.
+    m_keepNetworkLocation = true;
+    if (m_active.isEmpty()) { m_active = m_catalog->selectedId(); }
+    m_networkSwitchWarning = m_restrictedPhase
+        ? tr("В автопуле нет локаций для обхода белых списков. Сохранена текущая локация.")
+        : tr("В автопуле нет обычных локаций для Wi-Fi. Сохранена текущая локация.");
+    m_restrictedPhase = m_catalog->isRestrictedLocation(m_active);
+    emit networkSwitchUnavailable(m_networkSwitchWarning);
+}
+
 void SelectionSession::beginNext()
 {
     if (!m_running) { return; }
     m_candidates = networkCandidates();
-    if (m_candidates.isEmpty() && !m_restrictedPhase && m_catalog->restrictedMode() == 2) {
+    if (!usesNetworkSelection() && m_candidates.isEmpty() && !m_restrictedPhase && m_catalog->restrictedMode() == 2) {
         m_restrictedPhase = true;
         m_candidates = networkCandidates();
     }
@@ -144,7 +189,7 @@ void SelectionSession::openNext()
 {
     QString next;
     auto candidates = m_candidates;
-    const auto current = m_catalog->candidateIds();
+    const auto current = allowedCandidates();
     candidates.removeIf([&](const QString &id) {
         const auto location = m_catalog->entry(id);
         return m_catalog->automatic() ? !current.contains(id) : !location || !location->enabled;
@@ -153,7 +198,7 @@ void SelectionSession::openNext()
     m_preferred.clear();
     if (next.isEmpty()) { for (const auto &id : candidates) { if (!m_attempted.contains(id)) { next = id; break; } } }
     if (next.isEmpty()) {
-        if (!m_restrictedPhase && m_catalog->restrictedMode() == 2) {
+        if (!usesNetworkSelection() && !m_restrictedPhase && m_catalog->restrictedMode() == 2) {
             m_restrictedPhase = true;
             const auto restricted = networkCandidates();
             m_restrictedPhase = false;
@@ -192,13 +237,23 @@ void SelectionSession::setNetworkOnline(bool online)
     if (online && m_state == Backoff) { m_retryTimer.stop(); beginNext(); }
     else if (online && (m_state == Preparing || m_state == Verifying)) { m_attemptTimer.start(m_timing.attemptMs); }
 }
-void SelectionSession::networkChanged()
+void SelectionSession::networkChanged(NetworkType type)
 {
-    const auto preferred = m_catalog->mode() == LocationCatalog::Automatic
+    m_networkType = type;
+    if (!m_running) { return; }
+    m_restrictedPhase = m_catalog->restrictedMode() == 1;
+    applyNetworkSelection();
+    if (m_keepNetworkLocation && m_state == Healthy) {
+        m_badLatency.invalidate();
+        emit changed();
+        emit healthRequested(m_active, token());
+        return;
+    }
+    const auto preferred = usesNetworkSelection() ? m_active : m_catalog->mode() == LocationCatalog::Automatic
         && (m_state == Preparing || m_state == Verifying) ? m_active : QString();
     m_badLatency.invalidate(); m_attempted.clear(); m_lastHealthy.clear(); m_preferred = preferred;
-    if (m_catalog->restrictedMode() == 2) { m_restrictedPhase = false; }
-    if (!m_running || m_state == Suspending) { return; }
+    if (!usesNetworkSelection() && m_catalog->restrictedMode() == 2) { m_restrictedPhase = false; }
+    if (m_state == Suspending) { return; }
     m_healthTimer.stop(); m_attemptTimer.stop(); m_retryTimer.stop();
     ++m_generation;
     setState(Suspending, tr("Изменилась сеть; повторный выбор подключения"));
@@ -218,7 +273,7 @@ void SelectionSession::restartCurrent()
 void SelectionSession::transportConnected(const QString &value)
 {
     if (!m_running || value != token() || m_state != Preparing) { return; }
-    if (m_catalog->automatic() && !m_catalog->candidateIds().contains(m_active)) {
+    if (m_catalog->automatic() && !allowedCandidates().contains(m_active)) {
         failed(tr("Локация исключена из автопула")); return;
     }
     setState(Verifying, tr("Проверка связи через туннель"));
@@ -278,7 +333,7 @@ void SelectionSession::healthResult(const QString &value, bool healthy, bool onl
         return;
     }
     if (healthy) {
-        if (m_catalog->automatic() && !m_catalog->candidateIds().contains(m_active)) {
+        if (m_catalog->automatic() && !allowedCandidates().contains(m_active)) {
             failed(tr("Локация исключена из автопула")); return;
         }
         m_failures = 0; m_retryRound = 0; m_attempted.clear(); m_attemptTimer.stop();

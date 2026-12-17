@@ -1163,6 +1163,14 @@ Run a check or enable status updates in settings.</translation>
     <context>
         <name>PageSettingsHop</name>
         <message>
+            <source>Выбирать локацию при смене сети</source>
+            <translation>Select location when network changes</translation>
+        </message>
+        <message>
+            <source>При автовыборе: Wi-Fi — обычные локации, мобильная сеть — обход белых списков. Учитываются порядок и исключения автопула. Если подходящих локаций нет, сохраняется текущая.</source>
+            <translation>In automatic mode, use regular locations on Wi-Fi and whitelist bypass on mobile data. Auto-pool order and exclusions apply. Keep the current location if no suitable location is available.</translation>
+        </message>
+        <message>
             <location filename="../ui/qml/Pages2/PageSettingsHop.qml" line="+31" />
             <source>Настройки</source>
             <translation>Settings</translation>

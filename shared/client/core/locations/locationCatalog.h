@@ -22,6 +22,7 @@ class LocationCatalog : public QAbstractListModel {
     Q_PROPERTY(QVariantMap services READ services NOTIFY catalogChanged)
     Q_PROPERTY(QVariantMap serviceExpansion READ serviceExpansion NOTIFY serviceExpansionChanged)
     Q_PROPERTY(int restrictedMode READ restrictedMode WRITE setRestrictedMode NOTIFY policyChanged)
+    Q_PROPERTY(bool switchOnNetworkChange READ switchOnNetworkChange WRITE setSwitchOnNetworkChange NOTIFY policyChanged)
 public:
     enum Mode { Manual = 0, Automatic = 2, AllOrdered = 3, AllFastest = 4 };
     Q_ENUM(Mode)
@@ -51,6 +52,8 @@ public:
     QVariantList countries() const;
     int apiServiceCount() const;
     QStringList candidateIds() const;
+    bool switchOnNetworkChange() const { return m_switchOnNetworkChange; }
+    void setSwitchOnNetworkChange(bool enabled);
     int restrictedMode() const { return m_restrictedMode; }
     bool isRestrictedLocation(const QString &id) const { return m_restrictedLocations.contains(id); }
     void setRestrictedMode(int mode);
@@ -86,6 +89,7 @@ private:
     QSet<QString> m_excluded;
     QSet<QString> m_restrictedLocations;
     int m_restrictedMode = 0;
+    bool m_switchOnNetworkChange = false;
     QHash<QString, QString> m_apiCountries;
     QHash<QString, QString> m_serviceNames;
     QVariantMap m_serviceExpansion;

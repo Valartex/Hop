@@ -63,7 +63,18 @@ object HopNetworkTasks {
         } ?: networks.firstOrNull()
     }
 
-    @JvmStatic fun networkIdentity(): String = physicalNetwork()?.networkHandle?.toString() ?: ""
+    @JvmStatic fun networkState(): String {
+        val network = physicalNetwork() ?: return "{}"
+        val capabilities = context.getSystemService(ConnectivityManager::class.java)
+            .getNetworkCapabilities(network) ?: return "{}"
+        val transport = when {
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> "wifi"
+            capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) -> "cellular"
+            else -> "other"
+        }
+        return JSONObject().put("identity", network.networkHandle.toString())
+            .put("transport", transport).toString()
+    }
 
     @JvmStatic fun openVpnSettings() {
         context.startActivity(Intent(Settings.ACTION_VPN_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
