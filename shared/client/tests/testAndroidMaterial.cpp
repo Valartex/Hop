@@ -9,6 +9,7 @@
 #include <QQuickWindow>
 #include <QScopeGuard>
 #include <QSignalSpy>
+#include <QJSValue>
 #include <QTest>
 #include <cmath>
 
@@ -20,11 +21,138 @@ QQuickItem *findItem(QQuickItem *item, const QString &name) {
     }
     return nullptr;
 }
+void pointerGesture(QQuickWindow *window, QPoint from, QPoint to) {
+    QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, from);
+    for (int step = 1; step <= 12; ++step) QTest::mouseMove(window, from + (to - from) * step / 12, 20);
+    QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, to);
+    QTest::qWait(200);
+}
 }
 
 class AndroidMaterialTest : public QObject {
     Q_OBJECT
 private slots:
+    void reducedMotionAppliesPressedShapeImmediately() {
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", false}, {"motionEnabled", false}});
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible:true; width:360; height:640
+    HopButton { objectName:"motionButton"; anchors.centerIn:parent; text:"Подключить"; emphasized:true }
+})", QUrl("qrc:/reduced-motion-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        QTest::qWait(100);
+        auto *button = findItem(window->contentItem(), "motionButton"); QVERIFY(button);
+        auto *background = button->property("background").value<QQuickItem *>(); QVERIFY(background);
+        const auto center = button->mapToScene(button->boundingRect().center()).toPoint();
+        QTest::mousePress(window, Qt::LeftButton, Qt::NoModifier, center);
+        QCOMPARE(background->property("radius").toReal(), 12.0);
+        QTest::mouseRelease(window, Qt::LeftButton, Qt::NoModifier, center);
+        QCOMPARE(background->property("radius").toReal(), background->height() / 2);
+    }
+    void connectedPoolCanRemoveLocation() {
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", true}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 390; height: 900
+    QtObject {
+        id: pool; objectName: "connectedPool"
+        property int mode: 2; property bool switchOnNetworkChange: true; property int restrictedMode: 0
+        property var countries: []
+        property var priorities: [{kind:"location",key:"active",locationName:"Текущая локация",serviceName:"VPN",restrictedNetwork:true},
+            {kind:"location",key:"standby",locationName:"Запасная локация",serviceName:"VPN",restrictedNetwork:false}]
+        function removePriority(row) { priorities = priorities.filter((entry, index) => index !== row); return true; }
+    }
+    HopLocationPolicy { width: parent.width; catalog: pool; selectionLocked: true }
+})", QUrl("qrc:/connected-pool-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        QTest::qWait(200);
+        auto *badge = findItem(window->contentItem(), "hopPriorityListRestricted_0"); QVERIFY(badge && badge->isVisible());
+        auto *row = findItem(window->contentItem(), "hopPriorityListSwipe_0"); QVERIFY(row);
+        const auto from = row->mapToScene(QPointF(row->width() * 0.7, row->height() / 2)).toPoint();
+        pointerGesture(window, from, from - QPoint(150, 0));
+        auto *pool = window->findChild<QObject *>("connectedPool"); QVERIFY(pool);
+        const auto poolSize = [pool]() {
+            auto value = pool->property("priorities");
+            if (value.metaType() == QMetaType::fromType<QJSValue>()) value = value.value<QJSValue>().toVariant();
+            return value.toList().size();
+        };
+        QCOMPARE(poolSize(), 2);
+        auto *remove = findItem(window->contentItem(), "hopPriorityListDelete_0"); QVERIFY(remove);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, remove->mapToScene(remove->boundingRect().center()).toPoint());
+        QTRY_COMPARE(poolSize(), 1);
+        QCOMPARE(warnings.count(), 0);
+    }
+    void subscriptionGesturesAndBlockedDeletion() {
+        QQmlApplicationEngine engine;
+        QQmlFileSelector selector(&engine); selector.setExtraSelectors({"android"});
+        engine.addImportPath("qrc:/ui/qml/Modules/");
+        engine.rootContext()->setContextProperty("AndroidAppearance", QVariantMap{{"dark", false}});
+        QSignalSpy warnings(&engine, &QQmlEngine::warnings);
+        engine.loadData(R"(
+import QtQuick
+import QtQuick.Controls
+import "qrc:/ui/qml/Components"
+ApplicationWindow {
+    visible: true; width: 390; height: 844
+    ListModel {
+        id: sample
+        ListElement { serverId:"a1"; name:"Amsterdam"; serviceId:"a"; serviceName:"First VPN"; serverDescription:"VLESS"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
+        ListElement { serverId:"b1"; name:"Berlin"; serviceId:"b"; serviceName:"Second VPN"; serverDescription:"VLESS"; isServerFromGatewayApi:false; isSubscriptionExpired:false; isSubscriptionExpiringSoon:false }
+    }
+    HopDashboard {
+        anchors.fill: parent; selectedServerId:"a1"; selectedServerName:"Amsterdam"; connected:true
+        subscriptionCount:2; locationsAvailable:true; serverModel:sample
+        serviceNames: ({a:"First VPN",b:"Second VPN"})
+        locationMarks: ({a1:{serviceName:"First VPN",available:true,restrictedNetwork:true},b1:{serviceName:"Second VPN",available:true}})
+        serviceActions: ({a:{canRemove:false,removeReason:"Отключите VPN"},b:{canRemove:false,removeReason:"Отключите VPN"}})
+    }
+})", QUrl("qrc:/subscription-gestures-audit.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        const auto cleanup = qScopeGuard([&engine]() { qDeleteAll(engine.rootObjects()); });
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first()); QVERIFY(window);
+        QTest::qWait(200);
+        auto *dashboard = findItem(window->contentItem(), "hopDashboard"); QVERIFY(dashboard);
+        QSignalSpy moves(dashboard, SIGNAL(serviceMoveRequested(QString,int)));
+        QSignalSpy removals(dashboard, SIGNAL(serviceRemoveRequested(QString)));
+        auto *first = findItem(window->contentItem(), "hopServiceDrag_a"); QVERIFY(first);
+        auto *second = findItem(window->contentItem(), "hopServiceDrag_b"); QVERIFY(second);
+        pointerGesture(window, second->mapToScene(second->boundingRect().center()).toPoint(),
+            first->mapToScene(first->boundingRect().center()).toPoint() - QPoint(0, 10));
+        QTRY_COMPARE(moves.count(), 1); QCOMPARE(moves.first()[0].toString(), QStringLiteral("b")); QCOMPARE(moves.first()[1].toInt(), 0);
+        auto *card = findItem(window->contentItem(), "hopServiceHeader_a"); QVERIFY(card);
+        const auto from = card->mapToScene(QPointF(card->width() * 0.6, card->height() / 2)).toPoint();
+        pointerGesture(window, from, from - QPoint(140, 0));
+        const auto capture = qEnvironmentVariable("HOP_TEST_CAPTURE_DIR");
+        if (!capture.isEmpty()) window->grabWindow().save(QDir(capture).filePath("subscription-gesture.png"));
+        auto *remove = findItem(window->contentItem(), "hopServiceDelete_a"); QVERIFY(remove);
+        QSignalSpy blocked(card, SIGNAL(blockedRequested(QString)));
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, remove->mapToScene(remove->boundingRect().center()).toPoint());
+        QTRY_COMPARE(blocked.count(), 1); QCOMPARE(removals.count(), 0);
+        dashboard->setProperty("connected", false);
+        dashboard->setProperty("serviceActions", QVariantMap{{"a", QVariantMap{{"canRemove", true}}}, {"b", QVariantMap{{"canRemove", true}}}});
+        QTRY_VERIFY(card->property("deleteEnabled").toBool());
+        QTest::qWait(100);
+        QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, remove->mapToScene(remove->boundingRect().center()).toPoint());
+        QTRY_COMPARE(removals.count(), 1); QCOMPARE(removals.first()[0].toString(), QStringLiteral("a"));
+        QCOMPARE(warnings.count(), 0);
+    }
     void mobileRouteForm_data() {
         QTest::addColumn<int>("width");
         QTest::newRow("portrait") << 360;

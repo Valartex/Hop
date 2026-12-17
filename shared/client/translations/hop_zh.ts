@@ -3,6 +3,8 @@
 <TS version="2.1" language="zh_CN" sourcelanguage="ru_RU">
     <context>
         <name>HopDashboard</name>
+        <message><source>Обход БС</source><translation>白名单绕过</translation></message>
+        <message><source>Отключите VPN для удаления подписки</source><translation>请先断开 VPN 再删除订阅</translation></message>
         <message>
             <location filename="../ui/qml/Components/HopDashboard.qml" line="+22" />
             <source>Отмена подключения…</source>
@@ -390,6 +392,7 @@
     </context>
     <context>
         <name>HopLocationPolicy</name>
+        <message><source>Не удалось удалить элемент автопула</source><translation>无法删除自动池条目</translation></message>
         <message><source>Выбирать локацию при смене сети</source><translation>切换网络时选择节点</translation></message>
         <message><source>При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.</source><translation>自动选择时，Wi-Fi 使用普通节点，移动网络使用自动池中的绕过配置。</translation></message>
         <message><source>Обычное подключение</source><translation>正常连接</translation></message>
@@ -1041,6 +1044,7 @@
 
     <context>
         <name>PageHomeHop</name>
+        <message><source>Не удалось сохранить порядок подписок</source><translation>无法保存订阅顺序</translation></message>
         <message>
             <location filename="../ui/qml/Pages2/PageHomeHop.qml" line="+57" />
             <source>Нельзя отключиться во время подготовки конфигурации</source>
@@ -2133,6 +2137,9 @@ Remove the server from the app to continue.</source>
     </context>
     <context>
         <name>HopOrderTable</name>
+        <message><source>Дождитесь завершения операции</source><translation>请等待当前操作完成</translation></message>
+        <message><source>Сначала примените или отмените изменение порядка</source><translation>请先应用或取消排序更改</translation></message>
+        <message><source>Обход БС</source><translation>白名单绕过</translation></message>
         <message><source>Переместить</source><translation>移动</translation></message>
         <message><source>Перетащите для изменения порядка</source><translation>拖动以调整顺序</translation></message>
         <message><source>Действия</source><translation>操作</translation></message>
@@ -2239,5 +2246,20 @@ Remove the server from the app to continue.</source>
         <name>HopMobileNavigation</name>
         <message><source>Назад</source><translation>返回</translation></message>
         <message><source>Меню навигации</source><translation>导航菜单</translation></message>
+    </context>
+    <context>
+        <name>HopDragHandle</name>
+        <message><source>Переместить</source><translation>移动</translation></message>
+        <message><source>Перетащите для изменения порядка</source><translation>拖动以调整顺序</translation></message>
+    </context>
+    <context>
+        <name>HopSwipeRow</name>
+        <message><source>Дождитесь завершения операции</source><translation>请等待当前操作完成</translation></message>
+        <message><source>Удалить</source><translation>删除</translation></message>
+    </context>
+    <context>
+        <name>ConnectionsPageController</name>
+        <message><source>Отключите VPN для удаления подписки</source><translation>请先断开 VPN 再删除订阅</translation></message>
+        <message><source>Дождитесь завершения обновления и проверок</source><translation>请等待更新和检测完成</translation></message>
     </context>
 </TS>

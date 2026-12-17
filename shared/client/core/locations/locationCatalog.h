@@ -21,6 +21,7 @@ class LocationCatalog : public QAbstractListModel {
     Q_PROPERTY(int apiServiceCount READ apiServiceCount NOTIFY catalogChanged)
     Q_PROPERTY(QVariantMap services READ services NOTIFY catalogChanged)
     Q_PROPERTY(QVariantMap serviceExpansion READ serviceExpansion NOTIFY serviceExpansionChanged)
+    Q_PROPERTY(QStringList serviceOrder READ serviceOrder NOTIFY catalogChanged)
     Q_PROPERTY(int restrictedMode READ restrictedMode WRITE setRestrictedMode NOTIFY policyChanged)
     Q_PROPERTY(bool switchOnNetworkChange READ switchOnNetworkChange WRITE setSwitchOnNetworkChange NOTIFY policyChanged)
 public:
@@ -49,6 +50,8 @@ public:
     QVariantMap services() const { QVariantMap result; for (auto it = m_serviceNames.cbegin(); it != m_serviceNames.cend(); ++it) { result.insert(it.key(), it.value()); } return result; }
     QVariantMap serviceExpansion() const { return m_serviceExpansion; }
     Q_INVOKABLE bool setServiceExpanded(const QString &serviceId, bool expanded);
+    QStringList serviceOrder() const;
+    Q_INVOKABLE bool moveService(const QString &serviceId, int destination);
     QVariantList countries() const;
     int apiServiceCount() const;
     QStringList candidateIds() const;
@@ -77,6 +80,7 @@ signals:
     void serviceExpansionChanged();
 private:
     void rebuild();
+    void sortServices();
     void save();
     bool toggle(const QString &kind, const QString &key);
     static QString iso(const QString &value);
@@ -93,5 +97,6 @@ private:
     QHash<QString, QString> m_apiCountries;
     QHash<QString, QString> m_serviceNames;
     QVariantMap m_serviceExpansion;
+    QStringList m_serviceOrder;
 };
 }

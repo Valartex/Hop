@@ -17,12 +17,11 @@ ColumnLayout {
     property string mobileTitleRole: ""
     property var mobileSubtitleRoles: []
     property string mobileDetailRole: ""
-    property int dragIndex: -1
-    property int dropIndex: -1
-    property real dragTranslation: 0
-    property real dragPointerY: 0
-    property real dragStartY: 0
-    property real dragStartContentY: 0
+    readonly property int dragIndex: reorder.from
+    readonly property int dropIndex: reorder.destination
+    readonly property real dragTranslation: reorder.offset
+    property string mobileBadgeRole: ""
+    property string removalDisabledReason: qsTr("Сначала примените или отмените изменение порядка")
     readonly property var mobileCheckboxColumn: columns.find(column => column.checkbox) || null
     readonly property int count: rows ? rows.length : 0
     readonly property bool hasSelection: currentIndex >= 0 && currentIndex < count
@@ -43,52 +42,14 @@ ColumnLayout {
     onRowsChanged: cancelDrag()
     onMovementEnabledChanged: if (!movementEnabled) cancelDrag()
 
-    function cancelDrag() {
-        dragIndex = -1;
-        dropIndex = -1;
-        dragTranslation = 0;
-    }
-    function beginDrag(row, sceneY) {
-        dragStartY = sceneY;
-        dragStartContentY = list.contentY;
-        dragIndex = row;
-        dropIndex = row;
-        updateDrag(sceneY);
-    }
-    function updateDrag(sceneY) {
-        if (dragIndex < 0) return;
-        dragPointerY = sceneY;
-        dragTranslation = sceneY - dragStartY + list.contentY - dragStartContentY;
-        const source = list.itemAtIndex(dragIndex);
-        if (!source) { cancelDrag(); return; }
-        const center = list.mapFromItem(null, 0, sceneY).y + list.contentY;
-        let destination = dragIndex;
-        for (let row = 0; row < count; ++row) {
-            const item = list.itemAtIndex(row);
-            if (!item) continue;
-            if (row < dragIndex && center < item.y + item.height / 2) { destination = row; break; }
-            if (row > dragIndex && center > item.y + item.height / 2) destination = row;
-        }
-        dropIndex = destination;
-    }
-    function finishDrag() {
-        const from = dragIndex, to = dropIndex;
-        cancelDrag();
-        if (from >= 0 && to >= 0 && from !== to && movementEnabled)
-            Qt.callLater(function() { root.moveRequested(from, to - from); });
-    }
-    Timer {
-        interval: 32
-        repeat: true
-        running: root.dragIndex >= 0
-        onTriggered: {
-            const localY = list.mapFromItem(null, 0, root.dragPointerY).y;
-            const step = localY < 40 ? -8 : localY > list.height - 40 ? 8 : 0;
-            if (step) {
-                list.contentY = Math.max(list.originY, Math.min(list.originY + Math.max(0, list.contentHeight - list.height), list.contentY + step));
-                root.updateDrag(root.dragPointerY);
-            }
-        }
+    function cancelDrag() { reorder.cancel(); }
+    HopListReorder {
+        id: reorder
+        view: list
+        enabled: root.movementEnabled
+        keys: Array.from({length: root.count}, (_, index) => String(index))
+        itemAt: function(row) { return list.itemAtIndex(row); }
+        onMoved: function(key, from, to) { root.moveRequested(from, to - from); }
     }
 
     function selectRow(row) {
@@ -326,141 +287,105 @@ ColumnLayout {
                             }
                         }
                     }
-                    SwipeDelegate {
+                    HopSwipeRow {
                         id: mobileSwipe
                         objectName: root.objectName + "Swipe_" + tableRow.index
                         anchors.fill: parent
                         visible: HopStyle.mobile
-                        padding: 0
-                        swipe.enabled: root.editingEnabled && root.removalEnabled && root.dragIndex < 0
+                        rowHeight: tableRow.height
+                        raised: root.dragIndex === tableRow.index
+                        containerColor: raised || root.currentIndex === tableRow.index ? HopStyle.section : HopStyle.surface
+                        revealEnabled: root.dragIndex < 0
+                        deleteEnabled: root.editingEnabled && root.removalEnabled
+                        disabledReason: !enabled || !root.editingEnabled ? qsTr("Дождитесь завершения операции") : root.removalDisabledReason
+                        deleteObjectName: root.objectName + "Delete_" + tableRow.index
                         onClicked: root.selectRow(tableRow.index)
-                        background: Rectangle {
-                            radius: HopStyle.radius
-                            color: root.dragIndex === tableRow.index || root.currentIndex === tableRow.index ? HopStyle.section : HopStyle.surface
-                            border.width: root.dragIndex === tableRow.index ? 1 : 0
-                            border.color: HopStyle.accent
+                        onRemoveRequested: root.removeRequested(tableRow.index)
+                        onBlockedRequested: function(reason) {
+                            if (typeof PageController !== "undefined") PageController.showNotificationMessage(reason);
                         }
-                        swipe.right: Item {
-                            width: 64
-                            height: mobileSwipe.height
-                            anchors.right: parent.right
-                            HopButton {
-                                objectName: root.objectName + "Delete_" + tableRow.index
-                                anchors.centerIn: parent
-                                width: 48; height: 48
-                                iconOnly: true
-                                iconName: "delete"
-                                text: qsTr("Удалить")
-                                emphasized: true
-                                emphasisColor: HopStyle.danger
-                                enabled: root.editingEnabled && root.removalEnabled
-                                onClicked: { mobileSwipe.swipe.close(); root.removeRequested(tableRow.index); }
-                            }
-                        }
-                        contentItem: Item {
-                            implicitHeight: mobileContent.implicitHeight + 20
-                            ColumnLayout {
-                                id: mobileContent
-                                visible: HopStyle.mobile
-                                x: 12; y: 10
-                                width: tableRow.width - 24
-                                spacing: 6
-                                RowLayout {
+                        ColumnLayout {
+                            id: mobileContent
+                            visible: HopStyle.mobile
+                            x: 12; y: 10
+                            width: tableRow.width - 24
+                            spacing: 6
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 10
+                                Label {
+                                    text: tableRow.index + 1
+                                    color: HopStyle.muted
+                                    font.pixelSize: 14
+                                    Layout.minimumWidth: 16
+                                }
+                                ColumnLayout {
                                     Layout.fillWidth: true
-                                    spacing: 10
+                                    Layout.minimumWidth: 0
+                                    spacing: 4
                                     Label {
-                                        text: tableRow.index + 1
+                                        objectName: root.objectName + "MobileTitle_" + tableRow.index
+                                        Layout.fillWidth: true
+                                        text: tableRow.modelData[root.mobileTitleRole] || ""
+                                        textFormat: Text.PlainText
+                                        color: HopStyle.text
+                                        font.pixelSize: 16
+                                        font.weight: Font.Medium
+                                        wrapMode: Text.Wrap
+                                    }
+                                    Label {
+                                        Layout.fillWidth: true
+                                        text: root.mobileSubtitleRoles.map(role => tableRow.modelData[role] || "").filter(value => value.length).join(" · ")
+                                        visible: text.length > 0
+                                        textFormat: Text.PlainText
                                         color: HopStyle.muted
                                         font.pixelSize: 14
-                                        Layout.minimumWidth: 16
-                                    }
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        Layout.minimumWidth: 0
-                                        spacing: 4
-                                        Label {
-                                            objectName: root.objectName + "MobileTitle_" + tableRow.index
-                                            Layout.fillWidth: true
-                                            text: tableRow.modelData[root.mobileTitleRole] || ""
-                                            textFormat: Text.PlainText
-                                            color: HopStyle.text
-                                            font.pixelSize: 16
-                                            font.weight: Font.Medium
-                                            wrapMode: Text.Wrap
-                                        }
-                                        Label {
-                                            Layout.fillWidth: true
-                                            text: root.mobileSubtitleRoles.map(role => tableRow.modelData[role] || "").filter(value => value.length).join(" · ")
-                                            visible: text.length > 0
-                                            textFormat: Text.PlainText
-                                            color: HopStyle.muted
-                                            font.pixelSize: 14
-                                            wrapMode: Text.Wrap
-                                        }
-                                    }
-                                    HopRefreshButton {
-                                        visible: root.hasRefreshAction && tableRow.modelData.sourceRule === true
-                                        enabled: root.editingEnabled && root.removalEnabled && !tableRow.modelData.updating
-                                        onClicked: root.refreshRequested(tableRow.index)
-                                    }
-                                    Item {
-                                        objectName: root.objectName + "Drag_" + tableRow.index
-                                        Layout.preferredWidth: 48
-                                        Layout.preferredHeight: 48
-                                        enabled: root.movementEnabled
-                                        opacity: enabled ? 1 : 0.38
-                                        activeFocusOnTab: true
-                                        Accessible.role: Accessible.Button
-                                        Accessible.name: qsTr("Переместить")
-                                        Accessible.description: qsTr("Перетащите для изменения порядка")
-                                        Keys.onUpPressed: if (tableRow.index > 0) root.moveRequested(tableRow.index, -1)
-                                        Keys.onDownPressed: if (tableRow.index + 1 < root.count) root.moveRequested(tableRow.index, 1)
-                                        Column {
-                                            anchors.centerIn: parent
-                                            spacing: 4
-                                            Repeater {
-                                                model: 3
-                                                Rectangle { width: 20; height: 2; radius: 1; color: HopStyle.muted }
-                                            }
-                                        }
-                                        DragHandler {
-                                            id: reorderDrag
-                                            target: null
-                                            enabled: root.movementEnabled
-                                            xAxis.enabled: false
-                                            grabPermissions: PointerHandler.CanTakeOverFromAnything | PointerHandler.ApprovesCancellation
-                                            onActiveChanged: {
-                                                if (active) {
-                                                    mobileSwipe.swipe.close();
-                                                    root.beginDrag(tableRow.index, centroid.scenePosition.y);
-                                                } else root.finishDrag();
-                                            }
-                                            onCentroidChanged: if (active) root.updateDrag(centroid.scenePosition.y)
-                                            onCanceled: root.cancelDrag()
-                                        }
+                                        wrapMode: Text.Wrap
                                     }
                                 }
-                                Loader {
-                                    Layout.fillWidth: true
-                                    active: HopStyle.mobile && tableRow.modelData.sourceRule === true && root.mobileCheckboxColumn !== null
-                                    sourceComponent: HopCheckBox {
-                                        text: root.mobileCheckboxColumn ? root.mobileCheckboxColumn.title : ""
-                                        checked: Boolean(tableRow.modelData[root.mobileCheckboxColumn.role])
-                                        enabled: root.editingEnabled && root.removalEnabled
-                                        onClicked: {
-                                            root.cellToggled(tableRow.index, root.mobileCheckboxColumn.role, checked)
-                                            checked = Qt.binding(function() { return Boolean(tableRow.modelData[root.mobileCheckboxColumn.role]) })
-                                        }
+                                HopRefreshButton {
+                                    visible: root.hasRefreshAction && tableRow.modelData.sourceRule === true
+                                    enabled: root.editingEnabled && root.removalEnabled && !tableRow.modelData.updating
+                                    onClicked: root.refreshRequested(tableRow.index)
+                                }
+                                HopDragHandle {
+                                    objectName: root.objectName + "Drag_" + tableRow.index
+                                    enabled: root.movementEnabled
+                                    onStarted: function(sceneY) { mobileSwipe.swipe.close(); reorder.begin(tableRow.index, sceneY); }
+                                    onMoved: function(sceneY) { reorder.update(sceneY); }
+                                    onFinished: reorder.finish()
+                                    onCanceled: reorder.cancel()
+                                    onStepRequested: function(delta) {
+                                        if (tableRow.index + delta >= 0 && tableRow.index + delta < root.count)
+                                            root.moveRequested(tableRow.index, delta);
                                     }
                                 }
-                                Label {
-                                    Layout.fillWidth: true
-                                    visible: root.mobileDetailRole.length > 0 && text.length > 0
-                                    text: tableRow.modelData[root.mobileDetailRole] || ""
-                                    color: HopStyle.muted
-                                    font.pixelSize: 12
-                                    wrapMode: Text.Wrap
+                            }
+                            HopStatusChip {
+                                objectName: root.objectName + "Restricted_" + tableRow.index
+                                visible: root.mobileBadgeRole.length > 0 && tableRow.modelData[root.mobileBadgeRole] === true
+                                text: qsTr("Обход БС")
+                            }
+                            Loader {
+                                Layout.fillWidth: true
+                                active: HopStyle.mobile && tableRow.modelData.sourceRule === true && root.mobileCheckboxColumn !== null
+                                sourceComponent: HopCheckBox {
+                                    text: root.mobileCheckboxColumn ? root.mobileCheckboxColumn.title : ""
+                                    checked: Boolean(tableRow.modelData[root.mobileCheckboxColumn.role])
+                                    enabled: root.editingEnabled && root.removalEnabled
+                                    onClicked: {
+                                        root.cellToggled(tableRow.index, root.mobileCheckboxColumn.role, checked)
+                                        checked = Qt.binding(function() { return Boolean(tableRow.modelData[root.mobileCheckboxColumn.role]) })
+                                    }
                                 }
+                            }
+                            Label {
+                                Layout.fillWidth: true
+                                visible: root.mobileDetailRole.length > 0 && text.length > 0
+                                text: tableRow.modelData[root.mobileDetailRole] || ""
+                                color: HopStyle.muted
+                                font.pixelSize: 12
+                                wrapMode: Text.Wrap
                             }
                         }
                     }

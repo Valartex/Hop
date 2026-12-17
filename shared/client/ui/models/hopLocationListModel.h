@@ -31,6 +31,12 @@ public:
     bool collapsedByDefault() const { return m_collapsedByDefault; }
     void setCollapsedByDefault(bool value);
     qreal contentHeight() const { return m_contentHeight; }
+    Q_INVOKABLE int serviceHeaderRow(const QString &id) const {
+        for (int row = 0; row < m_rows.size(); ++row) {
+            if (m_rows[row].header && m_rows[row].service == id) return row;
+        }
+        return -1;
+    }
 signals:
     void sourceModelChanged();
     void optionsChanged();

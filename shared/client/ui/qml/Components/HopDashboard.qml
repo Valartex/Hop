@@ -43,6 +43,7 @@ Rectangle {
     property var trafficRates: ({})
     property var locationCatalog: null
     property var expandedServices: locationCatalog ? locationCatalog.serviceExpansion : ({})
+    readonly property var serviceOrder: locationCatalog && locationCatalog.serviceOrder ? locationCatalog.serviceOrder : Object.keys(serviceNames)
     readonly property bool compact: width < 640
     readonly property bool onboarding: HopStyle.mobile && !selectedServerId.length && subscriptionCount === 0 && servers.count === 0
 
@@ -66,6 +67,7 @@ Rectangle {
     signal serviceRefreshRequested(string serviceId)
     signal serviceHealthRequested(string serviceId)
     signal serviceRemoveRequested(string serviceId)
+    signal serviceMoveRequested(string serviceId, int destination)
     signal refreshRequested
     signal healthCancelRequested
     signal releaseProtectionRequested
@@ -87,6 +89,15 @@ Rectangle {
     }
 
     color: surfaceColor
+
+    HopListReorder {
+        id: serviceReorder
+        view: servers
+        keys: root.serviceOrder
+        enabled: HopStyle.mobile && !root.subscriptionsBusy && !root.searchText.trim().length
+        itemAt: function(row) { return servers.itemAtIndex(visibleLocations.serviceHeaderRow(root.serviceOrder[row])); }
+        onMoved: function(key, from, to) { root.serviceMoveRequested(key, to); }
+    }
 
     component ActionButton: HopButton {}
 
@@ -188,6 +199,11 @@ Rectangle {
                         color: root.secondaryTextColor
                         font.pixelSize: 13
                         wrapMode: Text.WordWrap
+                    }
+                    HopStatusChip {
+                        objectName: "hopCurrentRestricted"
+                        visible: root.locationMarks[root.activeLocationId]?.restrictedNetwork === true
+                        text: qsTr("Обход БС")
                     }
                     Label {
                         objectName: "hopSelectionStatus"
@@ -338,6 +354,8 @@ Rectangle {
             }
             clip: true
             reuseItems: true
+            interactive: !serviceReorder.active
+            cacheBuffer: serviceReorder.active ? height + Math.abs(serviceReorder.offset) : 320
             spacing: 0
             readonly property real scrollWidth: HopStyle.mobile ? (mobileLocationsScroll.visible ? mobileLocationsScroll.width : 0) : (locationsScroll.visible ? locationsScroll.width : 0)
             ScrollBar.vertical: HopScrollBar {
@@ -384,6 +402,8 @@ Rectangle {
                 readonly property bool canSelect: !root.selectionLocked && !isSubscriptionExpired && marks.available !== false
 
                 width: ListView.view.width - servers.scrollWidth
+                z: serviceHeader && serviceReorder.key === serviceId ? 2 : 0
+                transform: Translate { y: serverRow.serviceHeader && serviceReorder.key === serverRow.serviceId ? serviceReorder.offset : 0 }
                 height: !HopStyle.mobile ? rowExtent : serviceHeader ? (serviceHeaderLoader.item?.implicitHeight || 64) : Math.max(52, (serverContent.item?.implicitHeight || 0) + 4)
                 Loader {
                     id: serviceHeaderLoader
@@ -396,15 +416,27 @@ Rectangle {
                         readonly property bool expanded: root.serviceExpanded(section)
                         width: servers.width - servers.scrollWidth
                         implicitHeight: serviceCard.height + 8
-                        Rectangle {
+                        HopSwipeRow {
                             id: serviceCard
                             objectName: "hopServiceHeader_" + serviceSection.section
                             anchors.left: parent.left
                             anchors.right: parent.right
                             anchors.top: parent.top
-                            height: HopStyle.mobile ? Math.max(52, serviceContent.implicitHeight + 4) : 56
-                            color: serviceHeaderHover.hovered ? Qt.lighter(HopStyle.section, 1.18) : HopStyle.section
-                            radius: HopStyle.mobile ? 8 : HopStyle.radius
+                            rowHeight: HopStyle.mobile ? Math.max(56, serviceContent.implicitHeight + 8) : 56
+                            height: rowHeight
+                            containerColor: serviceHeaderHover.hovered ? Qt.lighter(HopStyle.section, 1.18) : HopStyle.section
+                            cornerRadius: HopStyle.mobile ? (serviceSection.expanded ? 20 : 28) : HopStyle.radius
+                            raised: serviceReorder.key === serviceSection.section
+                            revealEnabled: HopStyle.mobile && !serviceReorder.active
+                            deleteEnabled: serviceSection.actions.canRemove === true
+                            disabledReason: serviceSection.actions.removeReason || qsTr("Отключите VPN для удаления подписки")
+                            deleteObjectName: "hopServiceDelete_" + serviceSection.section
+                            Accessible.name: (serviceSection.expanded ? qsTr("Свернуть %1") : qsTr("Развернуть %1")).arg(root.serviceNames[serviceSection.section] || serviceSection.section)
+                            onClicked: if (!root.searchText.trim().length) root.toggleService(serviceSection.section)
+                            onRemoveRequested: root.serviceRemoveRequested(serviceSection.section)
+                            onBlockedRequested: function(reason) {
+                                if (typeof PageController !== "undefined") PageController.showNotificationMessage(reason);
+                            }
                             HoverHandler {
                                 id: serviceHeaderHover
                                 enabled: !HopStyle.mobile && !root.searchText.trim().length
@@ -464,10 +496,6 @@ Rectangle {
                                     Layout.fillWidth: true
                                     Layout.fillHeight: HopStyle.mobile
                                     spacing: 3
-                                    TapHandler {
-                                        enabled: !root.searchText.trim().length
-                                        onTapped: root.toggleService(serviceSection.section)
-                                    }
                                     Label {
                                         Layout.fillWidth: true
                                         text: root.serviceNames[serviceSection.section] || serviceSection.section
@@ -536,9 +564,24 @@ Rectangle {
                                         HopMenuItem {
                                             objectName: "hopServiceRemove_" + serviceSection.section
                                             text: qsTr("Удалить подписку…")
+                                            visible: !HopStyle.mobile
+                                            height: visible ? implicitHeight : 0
                                             enabled: serviceSection.actions.canRemove === true
                                             onTriggered: root.serviceRemoveRequested(serviceSection.section)
                                         }
+                                    }
+                                }
+                                HopDragHandle {
+                                    objectName: "hopServiceDrag_" + serviceSection.section
+                                    visible: HopStyle.mobile && root.serviceOrder.length > 1
+                                    enabled: serviceReorder.enabled
+                                    onStarted: function(sceneY) { serviceCard.swipe.close(); serviceReorder.begin(root.serviceOrder.indexOf(serviceSection.section), sceneY); }
+                                    onMoved: function(sceneY) { serviceReorder.update(sceneY); }
+                                    onFinished: serviceReorder.finish()
+                                    onCanceled: serviceReorder.cancel()
+                                    onStepRequested: function(delta) {
+                                        const next = root.serviceOrder.indexOf(serviceSection.section) + delta;
+                                        if (next >= 0 && next < root.serviceOrder.length) root.serviceMoveRequested(serviceSection.section, next);
                                     }
                                 }
                             }
@@ -549,9 +592,9 @@ Rectangle {
                 Rectangle {
                     visible: !serverRow.serviceHeader
                     anchors.fill: parent
-                    anchors.bottomMargin: HopStyle.mobile ? 0 : 8
-                    color: HopStyle.mobile && serverRow.selected ? HopStyle.section : root.rowColor
-                    radius: HopStyle.mobile ? 0 : HopStyle.radius
+                    anchors.bottomMargin: HopStyle.mobile ? 2 : 8
+                    color: HopStyle.mobile && serverRow.selected ? HopStyle.accentContainer : root.rowColor
+                    radius: HopStyle.mobile ? 8 : HopStyle.radius
                     border.width: !HopStyle.mobile && serverRow.selected ? 1 : 0
                     border.color: root.accentColor
                 }
@@ -565,7 +608,7 @@ Rectangle {
                     opacity: 0.24
                 }
                 Rectangle {
-                    visible: !serverRow.serviceHeader && HopStyle.mobile && serverRow.selected
+                    visible: false
                     width: 3
                     height: parent.height
                     color: root.accentColor
@@ -632,6 +675,11 @@ Rectangle {
                                 text: serverRow.marks.allLocations ? qsTr("Автовыбор") : qsTr("Автопул · приоритет %1").arg(serverRow.marks.priority || 0)
                                 color: root.accentColor
                                 font.pixelSize: 11
+                            }
+                            HopStatusChip {
+                                objectName: "hopRestrictedBadge_" + serverRow.serverId
+                                visible: serverRow.marks.restrictedNetwork === true
+                                text: qsTr("Обход БС")
                             }
                         }
 
@@ -704,6 +752,13 @@ Rectangle {
                             }
                         }
                     }
+                }
+                Rectangle {
+                    visible: HopStyle.mobile && serverRow.serviceHeader && serviceReorder.active
+                        && serviceReorder.destination !== serviceReorder.from && root.serviceOrder[serviceReorder.destination] === serverRow.serviceId
+                    width: parent.width; height: 3
+                    y: serviceReorder.destination < serviceReorder.from ? -2 : parent.height
+                    color: root.accentColor
                 }
             }
 

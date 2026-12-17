@@ -63,7 +63,8 @@ Button {
     background: Rectangle {
         implicitWidth: 64
         implicitHeight: 40
-        radius: height / 2
+        radius: control.down ? 12 : height / 2
+        Behavior on radius { enabled: !HopStyle.mobile || HopStyle.motionEnabled; SpringAnimation { spring: 5; damping: 0.8 } }
         color: !control.enabled ? Qt.rgba(HopStyle.text.r, HopStyle.text.g, HopStyle.text.b, 0.12)
              : control.emphasized ? control.emphasisColor : control.flat ? "transparent" : HopStyle.surface
         border.width: !control.emphasized && !control.flat ? 1 : 0

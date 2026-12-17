@@ -22,6 +22,45 @@ class TestLocationCatalog : public QObject {
         return value;
     }
 private slots:
+    void serviceOrderSurvivesRefreshAndFailedSave()
+    {
+        struct OrderSettings : SecureQSettings {
+            OrderSettings() : SecureQSettings("Hop-Service-Order", "memory", nullptr, true, false) {}
+            bool fail = false;
+            bool setValueChecked(const QString &key, const QVariant &value) override {
+                return !(fail && key == QStringLiteral("Conf/hopServiceOrder")) && SecureQSettings::setValueChecked(key, value);
+            }
+        } settings;
+        SecureServersRepository servers(&settings); ImportController importer(&servers, nullptr);
+        servers.addServer("a", native(importer, "First", "one"), serverConfigUtils::ConfigType::Native);
+        servers.addServer("b", native(importer, "Second", "two"), serverConfigUtils::ConfigType::Native);
+        servers.addServer("c", native(importer, "Third", "one"), serverConfigUtils::ConfigType::Native);
+        hop::LocationCatalog catalog(&servers, &settings);
+        QVERIFY(catalog.select("a"));
+        QVERIFY(catalog.toggleMembership("a")); QVERIFY(catalog.toggleMembership("b"));
+        QVERIFY(catalog.setRestrictedLocation("b", true));
+        const auto pool = catalog.priorities(); const auto selection = catalog.selectedId();
+        const auto original = catalog.serviceOrder(); QCOMPARE(original.size(), 2);
+        settings.fail = true;
+        QVERIFY(!catalog.moveService(original.last(), 0)); QCOMPARE(catalog.serviceOrder(), original);
+        settings.fail = false;
+        QVERIFY(catalog.moveService(original.last(), 0));
+        QCOMPARE(catalog.serviceOrder().first(), original.last());
+        QCOMPARE(catalog.selectedId(), selection); QCOMPARE(catalog.priorities(), pool);
+        QVERIFY(!catalog.moveService("missing", 0)); QVERIFY(!catalog.moveService(original.first(), 2));
+        hop::LocationCatalog reopened(&servers, &settings);
+        QCOMPARE(reopened.serviceOrder(), catalog.serviceOrder());
+        servers.addServer("d", native(importer, "New", "one"), serverConfigUtils::ConfigType::Native);
+        QCOMPARE(catalog.serviceOrder(), reopened.serviceOrder());
+        QCOMPARE(catalog.serviceOrder().first(), original.last());
+        QString previous; QSet<QString> visited;
+        for (const auto &entry : catalog.entries()) {
+            if (entry.serviceId != previous) { QVERIFY(!visited.contains(entry.serviceId)); visited.insert(entry.serviceId); }
+            previous = entry.serviceId;
+        }
+        QVERIFY(catalog.priorities()[1].toMap().value("restrictedNetwork").toBool());
+        QVERIFY(reopened.marks().value("b").toMap().value("restrictedNetwork").toBool());
+    }
     void registrationCountsFilesAndDevicesAndIgnoresCountrySwitch()
     {
         const auto uuid = QUuid::createUuid().toString(QUuid::WithoutBraces);

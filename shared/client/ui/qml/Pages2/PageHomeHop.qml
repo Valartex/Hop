@@ -116,6 +116,10 @@ PageType {
             removeDialog.serviceName = (root.locations.serviceInfo(id) || {}).name || id
             removeDialog.open()
         }
+        onServiceMoveRequested: function(id, destination) {
+            if (root.locations && !root.locations.moveService(id, destination))
+                PageController.showNotificationMessage(qsTr("Не удалось сохранить порядок подписок"))
+        }
         onHealthCancelRequested: if (root.actions) root.actions.cancelChecks()
         onPoolLocationRequested: function(id) { if (root.locations) root.locations.toggleMembership(id) }
         onRestrictedLocationRequested: function(id, enabled) { if (root.locations) root.locations.setRestrictedLocation(id, enabled) }

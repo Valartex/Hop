@@ -13,6 +13,7 @@ namespace hop {
 namespace {
 const auto policyKey = QStringLiteral("Conf/hopLocationPolicy");
 const auto serviceExpansionKey = QStringLiteral("Conf/hopServiceExpansion");
+const auto serviceOrderKey = QStringLiteral("Conf/hopServiceOrder");
 constexpr int legacyPinnedMode = 1; // Старое значение не переиспользуется другими режимами.
 QString displayLocationName(QString name)
 {
@@ -45,6 +46,14 @@ QString LocationCatalog::countryFromLabel(const QString &label)
 LocationCatalog::LocationCatalog(SecureServersRepository *servers, SecureQSettings *settings, QObject *parent)
     : QAbstractListModel(parent), m_servers(servers), m_settings(settings)
 {
+    const auto orderBytes = settings->value(serviceOrderKey).toByteArray();
+    if (orderBytes.size() <= 1024 * 1024) {
+        for (const auto &value : QJsonDocument::fromJson(orderBytes).array()) {
+            const auto id = value.toString();
+            if (!id.isEmpty() && id.size() <= 512 && !m_serviceOrder.contains(id) && m_serviceOrder.size() < 4096)
+                m_serviceOrder.append(id);
+        }
+    }
     const auto expansionBytes = settings->value(serviceExpansionKey).toByteArray();
     if (expansionBytes.size() <= 1024 * 1024) {
         const auto expansion = QJsonDocument::fromJson(expansionBytes).object();
@@ -260,6 +269,7 @@ void LocationCatalog::rebuild()
                 ContainerUtils::isAwgContainer(container) || ContainerUtils::defaultProtocol(container) == Proto::Xray, false });
         }
     }
+    sortServices();
     // Текущая API-страна выбирается по её точному идентификатору провайдера.
     if (!entry(m_selected)) {
         m_selected.clear();
@@ -289,6 +299,44 @@ void LocationCatalog::save()
         { QStringLiteral("switchOnNetworkChange"), m_switchOnNetworkChange },
         { QStringLiteral("excluded"), excluded } }).toJson(QJsonDocument::Compact));
     emit policyChanged();
+}
+
+QStringList LocationCatalog::serviceOrder() const
+{
+    QStringList result;
+    for (const auto &location : m_entries) {
+        if (!result.contains(location.serviceId)) result.append(location.serviceId);
+    }
+    return result;
+}
+
+void LocationCatalog::sortServices()
+{
+    auto order = m_serviceOrder;
+    for (const auto &location : m_entries) {
+        if (!order.contains(location.serviceId)) order.append(location.serviceId);
+    }
+    QHash<QString, int> ranks;
+    for (int row = 0; row < order.size(); ++row) ranks.insert(order[row], row);
+    // Сортировка групп не меняет порядок локаций провайдера внутри подписки.
+    std::stable_sort(m_entries.begin(), m_entries.end(), [&ranks](const Entry &left, const Entry &right) {
+        return ranks.value(left.serviceId) < ranks.value(right.serviceId);
+    });
+}
+
+bool LocationCatalog::moveService(const QString &serviceId, int destination)
+{
+    auto order = serviceOrder();
+    const int from = order.indexOf(serviceId);
+    if (from < 0 || destination < 0 || destination >= order.size()) return false;
+    if (from == destination) return true;
+    order.move(from, destination);
+    if (!m_settings->setValueChecked(serviceOrderKey, QJsonDocument(QJsonArray::fromStringList(order)).toJson(QJsonDocument::Compact))) return false;
+    m_serviceOrder = order;
+    beginResetModel(); sortServices(); endResetModel();
+    emit catalogChanged();
+    emit policyChanged();
+    return true;
 }
 bool LocationCatalog::selectRow(int row) { return row >= 0 && row < m_entries.size() && select(m_entries.at(row).id); }
 bool LocationCatalog::select(const QString &id)
@@ -384,6 +432,7 @@ QVariantList LocationCatalog::priorities() const
         item.insert(QStringLiteral("label"), label);
         item.insert(QStringLiteral("serviceName"), serviceName);
         item.insert(QStringLiteral("locationName"), displayLocationName(locationName));
+        item.insert(QStringLiteral("restrictedNetwork"), !country && m_restrictedLocations.contains(key));
         result.append(item.toVariantMap());
     }
     return result;

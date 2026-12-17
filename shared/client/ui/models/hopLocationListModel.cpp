@@ -82,7 +82,8 @@ void LocationListModel::rebuild(bool reset)
             const bool expanded = !m_grouping || service.isEmpty() || m_searching || m_expanded.value(service, !m_collapsedByDefault).toBool();
             if (!expanded) continue;
             const auto marks = m_marks.value(index.data(idRole).toString()).toMap();
-            const qreal height = m_grouping && marks.value("automaticMember").toBool() && !marks.value("excluded").toBool() ? 88 : 72;
+            const qreal height = (m_grouping && marks.value("automaticMember").toBool() && !marks.value("excluded").toBool() ? 88 : 72)
+                + (marks.value("restrictedNetwork").toBool() ? 28 : 0);
             rows.append({source, service, false, height}); extent += height;
         }
     }

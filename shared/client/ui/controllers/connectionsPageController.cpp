@@ -85,7 +85,9 @@ QVariantMap ConnectionsPageController::serviceActions() const
         result[it.key()] = QVariantMap{{"canRefresh", !m_subscriptions->isBusy() && !m_session->refreshing() && (kind == "http" || kind == "api")},
                                       {"canCheck", canCheckService(it.key())},
                                       {"checking", m_health->isBusy() && m_checkingServiceId == it.key()},
-                                      {"canRemove", !editingLocked()}};
+                                      {"canRemove", !editingLocked()},
+                                      {"removeReason", !editingLocked() ? QString() : m_connectionActive || m_session->running()
+                                           ? tr("Отключите VPN для удаления подписки") : tr("Дождитесь завершения обновления и проверок")}};
     }
     return result;
 }

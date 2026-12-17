@@ -16,6 +16,10 @@
         <file>Components/HopBackupControls.qml</file>
         <file>Components/HopLocationPolicy.qml</file>
         <file>Components/HopOrderTable.qml</file>
+        <file>Components/HopSwipeRow.qml</file>
+        <file>Components/HopDragHandle.qml</file>
+        <file>Components/HopListReorder.qml</file>
+        <file>Components/HopStatusChip.qml</file>
         <file>Pages2/PageHopLocations.qml</file>
         <file>Components/HopServiceDialog.qml</file>
         <file>Components/HopLocationStatsDialog.qml</file>

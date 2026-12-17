@@ -151,6 +151,7 @@ ColumnLayout {
         rows: root.catalog ? root.catalog.priorities : []
         mobileTitleRole: "locationName"
         mobileSubtitleRoles: ["serviceName"]
+        mobileBadgeRole: "restrictedNetwork"
         columns: [
             {
                 title: HopStyle.mobile ? qsTr("№") : qsTr("Приоритет"),
@@ -175,7 +176,8 @@ ColumnLayout {
                 poolTable.currentIndex = row + delta;
         }
         onRemoveRequested: function (row) {
-            root.catalog.removePriority(row);
+            if (!root.catalog.removePriority(row) && typeof PageController !== "undefined")
+                PageController.showNotificationMessage(qsTr("Не удалось удалить элемент автопула"));
         }
     }
     PolicyLabel {
