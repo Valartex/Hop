@@ -524,6 +524,7 @@ ErrorCode SubscriptionController::applyUpdatedServiceConfig(const QString &serve
     newApiV2Config.apiConfig.vpnKey = apiV2->apiConfig.vpnKey;
     newApiV2Config.apiConfig.subscriptionExpiredByServer = false;
     newApiV2Config.apiConfig.profileRefreshRequired = false;
+    newApiV2Config.apiConfig.catalogUpdatedAt = apiV2->apiConfig.catalogUpdatedAt;
 
     newApiV2Config.authData = apiV2->authData;
     newApiV2Config.crc = apiV2->crc;

@@ -101,9 +101,14 @@ QVariantMap ConnectionsPageController::serviceStatuses() const
         const auto info = m_catalog->serviceInfo(it.key());
         auto status = info.value("kind") == "api" ? api.value(info.value("serverId").toString()).toMap()
             : http.value(info.value("id").toString()).toMap();
-        if (status.isEmpty() && !info.value("updatedAt").toString().isEmpty()) {
-            const auto time = QDateTime::fromString(info.value("updatedAt").toString(), Qt::ISODate).toLocalTime();
-            if (time.isValid()) { status = {{"state", "ready"}, {"message", tr("Обновлено %1").arg(time.toString("dd.MM HH:mm"))}}; }
+        if (status.isEmpty() || status.value("state") == "ready") {
+            const auto updatedAt = status.value("updatedAt", info.value("updatedAt")).toString();
+            const auto time = QDateTime::fromString(updatedAt, Qt::ISODate).toLocalTime();
+            if (time.isValid()) {
+                status.insert("state", "ready");
+                status.insert("updatedAt", updatedAt);
+                status.insert("message", tr("Обновлено %1").arg(time.toString("dd.MM HH:mm")));
+            }
         }
         result[it.key()] = status;
     }

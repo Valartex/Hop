@@ -11,6 +11,9 @@
 #include "vpnConnection.h"
 #include "core/locations/apiDeviceRegistration.h"
 #include "core/controllers/api/subscriptionController.h"
+#include "core/locations/endpointHealthController.h"
+#include "core/subscriptions/httpSubscriptionsController.h"
+#include "ui/controllers/connectionsPageController.h"
 
 class TestLocationCatalog : public QObject {
     Q_OBJECT
@@ -339,10 +342,23 @@ private slots:
         ConnectionController connection(&servers, &appSettings, &vpn);
         hop::LocationCoordinator coordinator(&catalog, &servers, &appSettings, &connection, &vpn, nullptr,
             QCoreApplication::applicationDirPath() + "/hop_fake_provider.exe");
+        ImportController importer(&servers, &appSettings);
+        hop::HttpSubscriptionsController subscriptions(&servers, &importer, &connection);
+        hop::EndpointHealthController health(&servers, nullptr, "hop-missing-test-probe.exe");
+        hop::ConnectionsPageController actions(&servers, &subscriptions, &catalog, &coordinator, &health, &connection);
         coordinator.refreshCatalog("api");
         QTRY_COMPARE(catalog.rowCount(), 2);
         QTRY_COMPARE(coordinator.catalogStatuses().value("api").toMap().value("state").toString(), QStringLiteral("ready"));
         const auto info = catalog.serviceInfo("api");
+        const auto updatedAt = info.value("updatedAt").toString();
+        const auto updateTime = QDateTime::fromString(updatedAt, Qt::ISODate);
+        QVERIFY(updateTime.isValid());
+        QCOMPARE(coordinator.catalogStatuses().value("api").toMap().value("updatedAt").toString(), updatedAt);
+        QCOMPARE(actions.serviceStatuses().value("api").toMap().value("message").toString(),
+            hop::ConnectionsPageController::tr("Обновлено %1").arg(updateTime.toLocalTime().toString("dd.MM HH:mm")));
+        SecureServersRepository restored(&settings);
+        QVERIFY(restored.apiV2Config("api"));
+        QCOMPARE(restored.apiV2Config("api")->apiConfig.catalogUpdatedAt, updatedAt);
         QCOMPARE(info.value("activeConfigurations").toInt(), 7);
         QCOMPARE(info.value("maxConfigurations").toInt(), 7);
         QVERIFY(!info.contains("auth_data"));
@@ -355,10 +371,15 @@ private slots:
         coordinator.refreshCatalog("api"); QTRY_VERIFY(!coordinator.refreshing());
         QVERIFY(!servers.apiV2Config("api")->apiConfig.subscriptionExpiredByServer);
         api = *servers.apiV2Config("api"); api.description = "catalog-error";
+        api.apiConfig.catalogUpdatedAt = "2020-01-02T03:04:00Z";
         servers.editServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
         coordinator.refreshCatalog("api");
         QTRY_COMPARE(coordinator.catalogStatuses().value("api").toMap().value("state").toString(), QStringLiteral("error"));
         QCOMPARE(catalog.rowCount(), 2);
+        QCOMPARE(catalog.serviceInfo("api").value("updatedAt").toString(), QStringLiteral("2020-01-02T03:04:00Z"));
+        QCOMPARE(actions.serviceStatuses().value("api").toMap().value("state").toString(), QStringLiteral("error"));
+        QCOMPARE(actions.serviceStatuses().value("api").toMap().value("message"),
+            coordinator.catalogStatuses().value("api").toMap().value("message"));
         QVERIFY(!coordinator.catalogStatuses().value("api").toMap().value("message").toString().isEmpty());
     }
 #endif

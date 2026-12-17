@@ -180,6 +180,7 @@ QJsonObject ApiConfig::toJson() const
         obj[apiDefs::key::subscriptionExpiredByServer] = subscriptionExpiredByServer;
     }
     if (profileRefreshRequired) { obj[QStringLiteral("hop_profile_refresh_required")] = true; }
+    if (!catalogUpdatedAt.isEmpty()) { obj[QStringLiteral("hop_catalog_updated_at")] = catalogUpdatedAt; }
     
     return obj;
 }
@@ -223,6 +224,7 @@ ApiConfig ApiConfig::fromJson(const QJsonObject& json)
     config.isInAppPurchase = json.value(apiDefs::key::isInAppPurchase).toBool(false);
     config.subscriptionExpiredByServer = json.value(apiDefs::key::subscriptionExpiredByServer).toBool(false);
     config.profileRefreshRequired = json.value(QStringLiteral("hop_profile_refresh_required")).toBool();
+    config.catalogUpdatedAt = json.value(QStringLiteral("hop_catalog_updated_at")).toString();
     
     return config;
 }

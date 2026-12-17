@@ -1111,6 +1111,20 @@ ApplicationWindow {
                 {"sourceUrl", "https://example.invalid/" + name}, {"updatedAt", QDateTime::currentDateTimeUtc().toString(Qt::ISODate)}});
             core.m_serversRepository->addServer(name, config, serverConfigUtils::ConfigType::Native);
         }
+        auto *coordinator = core.findChild<hop::LocationCoordinator *>(); QVERIFY(coordinator);
+        // Проверяем сохранённую дату без автоматического обновления синтетической подписки.
+        coordinator->setRefreshIntervalMinutes(0);
+        QObject::disconnect(core.m_serversRepository, &SecureServersRepository::serverAdded, coordinator, nullptr);
+        const auto updatedAt = QDateTime::currentDateTimeUtc().toString(Qt::ISODate);
+        amnezia::ApiV2ServerConfig api {};
+        api.configVersion = serverConfigUtils::ConfigSource::AmneziaGateway;
+        api.description = "Amnezia Premium";
+        api.apiConfig.serviceType = "external-premium";
+        api.apiConfig.serviceProtocol = "awg";
+        api.apiConfig.serverCountryCode = "nl";
+        api.apiConfig.availableCountries = QJsonArray{QJsonObject{{"server_country_code", "nl"}}};
+        api.apiConfig.catalogUpdatedAt = updatedAt;
+        core.m_serversRepository->addServer("api", api.toJson(), serverConfigUtils::ConfigType::ExternalPremium);
         QSignalSpy warnings(&engine, &QQmlEngine::warnings);
         engine.loadData(R"(
 import QtQuick
@@ -1138,6 +1152,18 @@ ApplicationWindow {
         QTRY_VERIFY(visual("hopLocationSearch"));
         auto *sidebar = visual("hopSidebar"); QVERIFY(sidebar);
         QCOMPARE(sidebar->x(), 0.0); QVERIFY(sidebar->height() > 500);
+        auto *actions = core.findChild<hop::ConnectionsPageController *>(); QVERIFY(actions);
+        const auto statuses = actions->serviceStatuses();
+        for (const auto &id : {QStringLiteral("First"), QStringLiteral("api")}) {
+            const auto status = statuses.value(id).toMap();
+            const auto time = QDateTime::fromString(status.value("updatedAt").toString(), Qt::ISODate).toLocalTime();
+            QVERIFY2(time.isValid(), qPrintable(id + QStringLiteral(": ") + QJsonDocument::fromVariant(status).toJson(QJsonDocument::Compact)));
+            const auto expected = hop::ConnectionsPageController::tr("Обновлено %1").arg(time.toString("dd.MM HH:mm"));
+            QCOMPARE(status.value("message").toString(), expected);
+            QTRY_VERIFY(visual("hopServiceStatus_" + id));
+            QCOMPARE(visual("hopServiceStatus_" + id)->property("text").toString(), expected);
+        }
+        capture("subscription-update-times");
         QVERIFY(click("hopLocationSearch"));
         QTest::keyClick(window, Qt::Key_S); QTest::keyClick(window, Qt::Key_E); QTest::keyClick(window, Qt::Key_C);
         auto *search = core.findChild<hop::LocationSearchModel *>(); QVERIFY(search);

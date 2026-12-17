@@ -182,6 +182,7 @@ QVariantMap LocationCatalog::serviceInfo(const QString &locationId) const
         { QStringLiteral("protocol"), location->protocol }, { QStringLiteral("location"), location->name } };
     if (const auto api = m_servers->apiV2Config(location->serverId)) {
         result.insert(QStringLiteral("kind"), QStringLiteral("api"));
+        result.insert(QStringLiteral("updatedAt"), api->apiConfig.catalogUpdatedAt);
         result.insert(QStringLiteral("activeConfigurations"), api->apiConfig.activeDeviceCount);
         result.insert(QStringLiteral("maxConfigurations"), api->apiConfig.maxDeviceCount);
         result.insert(QStringLiteral("validUntil"), api->apiConfig.subscription.endDate);

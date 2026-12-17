@@ -35,6 +35,7 @@ struct ApiConfig
     int maxDeviceCount;
     int issuedConfigs;
     QJsonArray availableCountries;
+    QString catalogUpdatedAt;
     
     struct ServiceInfo {
         bool isAdVisible = false;

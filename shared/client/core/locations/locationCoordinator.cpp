@@ -281,8 +281,10 @@ void LocationCoordinator::drainCatalog()
             && current && !countries.isEmpty() && countries.size() <= 2048
             && QCryptographicHash::hash(QJsonDocument(current->authData.toJson()).toJson(QJsonDocument::Compact), QCryptographicHash::Sha256) == auth;
         valid = valid && catalogError.isEmpty();
+        const auto updatedAt = valid ? QDateTime::currentDateTimeUtc().toString(Qt::ISODate) : QString();
         if (valid) {
             current->apiConfig.availableCountries = countries;
+            current->apiConfig.catalogUpdatedAt = updatedAt;
             if (account.value(apiDefs::key::activeDeviceCount).isDouble()) { current->apiConfig.activeDeviceCount = account.value(apiDefs::key::activeDeviceCount).toInt(); }
             if (account.value(apiDefs::key::maxDeviceCount).isDouble()) { current->apiConfig.maxDeviceCount = account.value(apiDefs::key::maxDeviceCount).toInt(); }
             const auto end = account.value(apiDefs::key::subscriptionEndDate).toString();
@@ -301,7 +303,7 @@ void LocationCoordinator::drainCatalog()
             : !catalogError.isEmpty() ? catalogError : tr("Подписка изменилась во время обновления. Повторите обновление.");
         m_catalogStatuses.insert(id, QVariantMap { { QStringLiteral("state"), valid ? QStringLiteral("ready") : QStringLiteral("error") },
             { QStringLiteral("message"), message }, { QStringLiteral("code"), responseCode },
-            { QStringLiteral("updatedAt"), valid ? QDateTime::currentDateTimeUtc().toString(Qt::ISODate) : QString() } });
+            { QStringLiteral("updatedAt"), updatedAt } });
         emit catalogRefreshChanged();
         emit catalogRefreshFinished(id, valid);
         QTimer::singleShot(500, this, &LocationCoordinator::drainCatalog);
