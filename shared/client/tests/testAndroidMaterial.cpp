@@ -85,6 +85,7 @@ ApplicationWindow {
         QTest::qWait(200);
         auto *badge = findItem(window->contentItem(), "hopPriorityListRestricted_0"); QVERIFY(badge && badge->isVisible());
         auto *row = findItem(window->contentItem(), "hopPriorityListSwipe_0"); QVERIFY(row);
+        QCOMPARE(row->property("actionForeground").value<QColor>(), QColor("#ffdad6"));
         const auto from = row->mapToScene(QPointF(row->width() * 0.7, row->height() / 2)).toPoint();
         pointerGesture(window, from, from - QPoint(150, 0));
         auto *pool = window->findChild<QObject *>("connectedPool"); QVERIFY(pool);
@@ -148,6 +149,7 @@ ApplicationWindow {
         dashboard->setProperty("connected", false);
         dashboard->setProperty("serviceActions", QVariantMap{{"a", QVariantMap{{"canRemove", true}}}, {"b", QVariantMap{{"canRemove", true}}}});
         QTRY_VERIFY(card->property("deleteEnabled").toBool());
+        QCOMPARE(card->property("actionForeground").value<QColor>(), QColor("#410002"));
         QTest::qWait(100);
         QTest::mouseClick(window, Qt::LeftButton, Qt::NoModifier, remove->mapToScene(remove->boundingRect().center()).toPoint());
         QTRY_COMPARE(removals.count(), 1); QCOMPARE(removals.first()[0].toString(), QStringLiteral("a"));

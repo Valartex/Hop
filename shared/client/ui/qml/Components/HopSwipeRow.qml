@@ -12,7 +12,7 @@ SwipeDelegate {
     property bool revealEnabled: true
     property bool deleteEnabled: true
     readonly property bool removalAvailable: enabled && deleteEnabled
-    readonly property color actionForeground: removalAvailable ? (HopStyle.mobile ? HopStyle.onErrorContainer : HopStyle.background) : HopStyle.muted
+    readonly property color actionForeground: removalAvailable ? (HopStyle.mobile ? HopStyle.errorContainerText : HopStyle.background) : HopStyle.muted
     property string disabledReason: qsTr("Дождитесь завершения операции")
     property string deleteObjectName: objectName + "Delete"
     signal removeRequested()

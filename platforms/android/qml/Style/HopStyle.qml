@@ -20,7 +20,7 @@ QtObject {
     readonly property color hover: dark ? "#303b35" : "#d2ded6"
     readonly property color danger: dark ? "#ffb4ab" : "#ba1a1a"
     readonly property color errorContainer: dark ? "#93000a" : "#ffdad6"
-    readonly property color onErrorContainer: dark ? "#ffdad6" : "#410002"
+    readonly property color errorContainerText: dark ? "#ffdad6" : "#410002"
     readonly property color success: dark ? "#80d6b0" : "#006d3d"
     readonly property color healthError: danger
     readonly property int radius: 16
