@@ -2,6 +2,19 @@
 
 **English** · [Русский](CHANGELOG_RU.md) · [Home](README.md)
 
+## 0.3.0.10 — December 18, 2026 · Android
+
+The first publicly downloadable Android preview, for Android 9 or newer on ARM64 devices.
+
+### Added and improved
+
+- Adapted connection lists, subscriptions, routing and settings for mobile devices.
+- Added network-aware automatic location selection.
+- Restored connection monitoring and traffic statistics when returning to the app.
+
+[Download for Android](https://github.com/Valartex/Hop/releases/download/v0.3.0.10/Hop-0.3.0.10-android-arm64-v8a.apk) ·
+[Release page](https://github.com/Valartex/Hop/releases/tag/v0.3.0.10)
+
 ## 0.2.56 — December 10, 2026 · Windows
 
 The first Hop release with a Windows installer. Application version: 0.2.0.55.

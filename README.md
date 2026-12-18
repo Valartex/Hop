@@ -9,7 +9,7 @@
     <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="GPLv3 license"></a>
   </p>
   <p><strong>English</strong> · <a href="README_RU.md">Русский</a></p>
-  <p><a href="https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi"><strong>Download for Windows</strong></a> · <a href="#features">Features</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/Valartex/Hop/issues">Feedback</a></p>
+  <p><a href="https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi"><strong>Download for Windows</strong></a> · <a href="https://github.com/Valartex/Hop/releases/download/v0.3.0.10/Hop-0.3.0.10-android-arm64-v8a.apk"><strong>Download for Android</strong></a> · <a href="#features">Features</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="https://github.com/Valartex/Hop/issues">Feedback</a></p>
 </div>
 
 <p align="center">
@@ -32,7 +32,7 @@
 | Platform | Download |
 | --- | --- |
 | Windows x64 | [Installer 0.2.56](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi) |
-| Android | In development |
+| Android 9+ (ARM64) | [APK 0.3.0.10 (preview)](https://github.com/Valartex/Hop/releases/download/v0.3.0.10/Hop-0.3.0.10-android-arm64-v8a.apk) |
 | macOS, Linux, iOS | Not available yet |
 
 [Changelog](CHANGELOG.md)
