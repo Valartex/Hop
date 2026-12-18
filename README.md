@@ -39,10 +39,27 @@
 
 ## Hop on Android
 
+<table>
+  <tr>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/hop/images/android-connections-demo-en.webp" alt="Hop Android interface demo: choose a location, connect, view response time and VPN and direct traffic speeds, and disconnect" width="300">
+      <p><strong>Connect and see live statistics</strong></p>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/hop/images/android-pool-demo-en.webp" alt="Hop Android interface demo: enable automatic selection, configure network changes, and drag backup locations into order" width="300">
+      <p><strong>Keep backup locations ready</strong></p>
+    </td>
+    <td width="33%" align="center" valign="top">
+      <img src="docs/hop/images/android-routes-demo-en.webp" alt="Hop Android interface demo: add a direct website rule, drag to change its priority, apply the order, and swipe to delete" width="300">
+      <p><strong>Choose how websites connect</strong></p>
+    </td>
+  </tr>
+</table>
+
 The phone interface has compact connection cards and touch controls.
 Drag to reorder subscriptions, backup locations, and website rules;
 swipe left to reveal the delete action. The connection card shows the
-current response time, with VPN and direct traffic speeds in its details.
+current response time and VPN and direct traffic speeds.
 
 You can also enable location selection when switching between Wi-Fi and
 mobile data: Hop uses ordinary locations on Wi-Fi and profiles you have

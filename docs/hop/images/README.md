@@ -1,7 +1,9 @@
 # README media
 
-The English and Russian READMEs share five looping animated WebP demonstrations
-with the English application interface:
+The English and Russian READMEs share looping animated WebP demonstrations
+with the English application interface.
+
+## Windows
 
 - `hero-demo-en.webp`: search for a location, select it, click Connect, show
   Connecting and Connected, click Disconnect, and return to the disconnected
@@ -25,6 +27,32 @@ controls; the selected location, connection UI states, pool order, and routing c
 before encoding. The source frames are captured at 15 frames per second and
 encoded as 1100 × 700 WebP loops with pauses for reading. A cursor, click feedback,
 rounded window border, and teal/orange background frame the recordings.
+
+## Android
+
+Three portrait demonstrations use the Android interface from Hop 0.3.0.10:
+
+- `android-connections-demo-en.webp`: search for Berlin, select it, clear the
+  search, connect through Connecting and Connected states, show changing
+  response times and VPN/Direct download/upload rates, disconnect, and
+  collapse/expand a subscription.
+- `android-pool-demo-en.webp`: choose automatic selection, enable selection on
+  network changes, drag Berlin to the front of the backup list and back, then
+  restore the initial settings.
+- `android-routes-demo-en.webp`: add a Direct rule for `example.org`, drag it
+  above another rule, apply the new order, swipe left, and tap Delete.
+
+The recorder loads the actual Android QML controls, Material style, mobile
+navigation, location catalog/search model, and routing controller. It renders
+a 390 × 780 logical-pixel phone viewport at double resolution. Touch-style
+presses, typing, and drag gestures drive the controls; assertions check the
+selection, connection phases, updating metrics, backup order, and route changes.
+The phone border and system bars are presentation graphics, rather than a
+recording of a physical device. The 520 × 940 WebP loops use the same teal/orange
+background and rounded framing as the Windows demonstrations, with touch
+feedback in place of a desktop cursor.
+
+## Demonstration data
 
 All server entries are documentation fixtures. Settings are kept in memory,
 no VPN session is started, and chart samples are synthetic. These demonstrations
