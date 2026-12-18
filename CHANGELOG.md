@@ -4,13 +4,33 @@
 
 ## 0.3.0.10 — December 18, 2026 · Android
 
-The first release of Hop for Android, available for Android 9 or newer on ARM64 devices.
+The first release for phones running Android 9 or newer (ARM64).
 
-### Added and improved
+### VPN on your phone
 
-- Adapted connection lists, subscriptions, routing and settings for mobile devices.
-- Added network-aware automatic location selection.
-- Restored connection monitoring and traffic statistics when returning to the app.
+- Bring VPN subscriptions together and connect using VLESS / Reality or AmneziaWG.
+- Choose which sites use VPN, connect directly, or are blocked.
+- Set up backup locations and the order in which Hop should try them.
+- Optionally select locations when switching between Wi-Fi and mobile data:
+  ordinary locations on Wi-Fi, and profiles you have marked for restricted
+  networks on mobile data. Manual mode keeps your chosen location.
+
+### Interface and statistics
+
+- Added a phone layout with compact connection cards and clear connection states.
+- Drag to reorder subscriptions, backup locations, and website rules.
+  Swipe left to reveal the delete action.
+- See the current response time and download and upload speeds for VPN
+  and direct traffic in the connection details.
+- Subscription update times are saved and remain visible after restarting Hop.
+
+### Fixed
+
+- Response times and traffic speeds resume updating when you return to the app,
+  including after reopening it while VPN is still running.
+- Returning to an active VPN session no longer causes an unnecessary reconnection.
+- Expanding a subscription no longer changes its card width, and the add button
+  is easier to tap.
 
 [Download for Android](https://github.com/Valartex/Hop/releases/download/v0.3.0.10/Hop-0.3.0.10-android-arm64-v8a.apk) ·
 [Release page](https://github.com/Valartex/Hop/releases/tag/v0.3.0.10)

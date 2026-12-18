@@ -1,8 +1,8 @@
 <div align="center">
   <img src="docs/hop/images/hop.png" alt="Hop" width="88" height="88">
   <h1>Hop</h1>
-  <p><strong>Your VPN subscriptions in one app.</strong></p>
-  <p>Supports VLESS / Reality and AmneziaWG.<br>Choose your servers, set routing rules, and switch locations automatically.</p>
+  <p><strong>Your VPN subscriptions in one app for Windows and Android.</strong></p>
+  <p>Connect using VLESS / Reality or AmneziaWG.<br>Choose which sites use VPN and keep backup locations ready.</p>
   <p>
     <a href="#download"><img src="docs/hop/images/platforms.svg" alt="Windows and Android"></a>
     <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="GPLv3 license"></a>
@@ -23,8 +23,9 @@
   or are blocked.
 - **Backup when a connection drops.** Pin one location or choose the order
   in which Hop should try other servers if the connection fails.
-- **Connection statistics.** Check location availability and see how
-  response times have changed over the past seven days.
+- **Connection statistics.** See the current response time and download and
+  upload speeds for VPN and direct traffic. View response-time history
+  for the past seven days.
 
 ## Download
 
@@ -35,6 +36,18 @@
 | macOS, Linux, iOS | Not available yet |
 
 [Changelog](CHANGELOG.md)
+
+## Hop on Android
+
+The phone interface has compact connection cards and touch controls.
+Drag to reorder subscriptions, backup locations, and website rules;
+swipe left to reveal the delete action. The connection card shows the
+current response time, with VPN and direct traffic speeds in its details.
+
+You can also enable location selection when switching between Wi-Fi and
+mobile data: Hop uses ordinary locations on Wi-Fi and profiles you have
+marked for restricted networks on mobile data. This option works with
+automatic selection; manual mode keeps your chosen location.
 
 ## Features
 
@@ -93,6 +106,9 @@ you choose. A working connection is kept even if a faster server becomes availab
 On Windows, traffic assigned to VPN is blocked until the connection recovers.
 Sites configured for direct access keep working. Disconnecting VPN or closing
 Hop normally turns protection off; it does not apply before Hop starts.
+
+On Android, you can enable blocking in the system VPN settings. When VPN
+stops, Android also blocks sites configured for direct access.
 
 IPv6 is blocked during the VPN session. IPv6 tunneling is not supported yet.
 
