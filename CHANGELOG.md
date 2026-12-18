@@ -4,7 +4,7 @@
 
 ## 0.3.0.10 — December 18, 2026 · Android
 
-The first publicly downloadable Android preview, for Android 9 or newer on ARM64 devices.
+The first release of Hop for Android, available for Android 9 or newer on ARM64 devices.
 
 ### Added and improved
 

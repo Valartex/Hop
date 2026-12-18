@@ -32,7 +32,7 @@
 | Платформа | Загрузка |
 | --- | --- |
 | Windows x64 | [Установщик 0.2.56](https://github.com/Valartex/Hop/releases/download/v0.2.56/Hop-0.2.56-windows-x64.msi) |
-| Android 9+ (ARM64) | [APK 0.3.0.10 (предварительный выпуск)](https://github.com/Valartex/Hop/releases/download/v0.3.0.10/Hop-0.3.0.10-android-arm64-v8a.apk) |
+| Android 9+ (ARM64) | [APK 0.3.0.10](https://github.com/Valartex/Hop/releases/download/v0.3.0.10/Hop-0.3.0.10-android-arm64-v8a.apk) |
 | macOS, Linux, iOS | Пока недоступно |
 
 [Журнал изменений](CHANGELOG_RU.md)
