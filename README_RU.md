@@ -4,7 +4,6 @@
   <p><strong>Ваши VPN-подписки — в одном приложении.</strong></p>
   <p>Поддерживает VLESS / Reality и AmneziaWG.<br>Выбирайте серверы, задавайте маршруты и настраивайте автопереключение.</p>
   <p>
-    <a href="#скачать"><img src="docs/hop/images/status.svg" alt="В разработке"></a>
     <a href="#скачать"><img src="docs/hop/images/platforms.svg" alt="Windows и Android"></a>
     <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="Лицензия GPLv3"></a>
   </p>

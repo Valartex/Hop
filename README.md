@@ -4,7 +4,6 @@
   <p><strong>Your VPN subscriptions in one app.</strong></p>
   <p>Supports VLESS / Reality and AmneziaWG.<br>Choose your servers, set routing rules, and switch locations automatically.</p>
   <p>
-    <a href="#download"><img src="docs/hop/images/status.svg" alt="In development"></a>
     <a href="#download"><img src="docs/hop/images/platforms.svg" alt="Windows and Android"></a>
     <a href="LICENSE"><img src="docs/hop/images/license.svg" alt="GPLv3 license"></a>
   </p>
