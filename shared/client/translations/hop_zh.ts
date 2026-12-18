@@ -1183,6 +1183,7 @@
     </context>
     <context>
         <name>PageSettingsHop</name>
+        <message><source>Общие</source><translation>常规</translation></message>
         <message><source>При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.</source><translation>自动选择时，Wi-Fi 使用普通节点，移动网络使用自动池中的绕过配置。</translation></message>
         <message><source>Профили обхода отмечаются в меню локации.</source><translation>在节点菜单中标记绕过配置。</translation></message>
         <message><source>Сначала обычные локации, затем отмеченные профили обхода из автопула.</source><translation>先尝试普通节点，再尝试自动池中标记的绕过配置。</translation></message>
@@ -1887,6 +1888,7 @@
     </context>
     <context>
         <name>hop::SelectionSession</name>
+        <message><source>Восстановление состояния VPN</source><translation>正在恢复 VPN 状态</translation></message>
         <message>
             <location filename="../core/locations/selectionSession.cpp" line="+22" />
             <source>Не удалось установить VPN-соединение за 3 минуты. Проверьте доступность локаций и журнал подключения</source>

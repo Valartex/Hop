@@ -509,6 +509,7 @@ Rectangle {
                                     objectName: "hopServiceTextBlock_" + serviceSection.section
                                     Layout.fillWidth: true
                                     Layout.minimumWidth: 0
+                                    Layout.leftMargin: HopStyle.mobile ? 10 : 0
                                     Layout.alignment: Qt.AlignVCenter
                                     spacing: 3
                                     Label {

@@ -61,6 +61,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.amnezia.vpn.protocol.getStatistics
 import org.amnezia.vpn.protocol.getStatus
+import org.amnezia.vpn.protocol.ProtocolState
 import org.amnezia.vpn.qt.QtAndroidController
 import org.amnezia.vpn.util.LibraryLoader.loadSharedLibrary
 import org.amnezia.vpn.util.Log
@@ -114,6 +115,7 @@ class AmneziaActivity : QtActivity() {
                     ServiceEvent.STATUS_CHANGED -> {
                         msg.data?.getStatus()?.let { (state) ->
                             Log.d(TAG, "Handle protocol state: $state")
+                            updateVpnSession(state)
                             QtAndroidController.onVpnStateChanged(state.ordinal)
                         }
                     }
@@ -121,7 +123,10 @@ class AmneziaActivity : QtActivity() {
                     ServiceEvent.STATUS -> {
                         if (isWaitingStatus) {
                             isWaitingStatus = false
-                            msg.data?.getStatus()?.let { QtAndroidController.onStatus(it) }
+                            msg.data?.getStatus()?.let {
+                                updateVpnSession(it.state)
+                                QtAndroidController.onStatus(it)
+                            }
                         }
                     }
 
@@ -251,6 +256,11 @@ class AmneziaActivity : QtActivity() {
                 }
             }
         } else null
+    }
+
+    private fun updateVpnSession(state: ProtocolState) {
+        // После пересоздания окна сохраняем привязку к уже работающей VPN-службе.
+        HopDiagnosticsClient.setVpnActive(state != ProtocolState.DISCONNECTED && state != ProtocolState.UNKNOWN)
     }
 
     override fun onNewIntent(intent: Intent?) {

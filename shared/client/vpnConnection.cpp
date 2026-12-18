@@ -624,13 +624,17 @@ void VpnConnection::appendSplitTunnelingConfig()
 }
 
 #ifdef Q_OS_ANDROID
-void VpnConnection::restoreConnection()
+void VpnConnection::restoreConnection(Vpn::ConnectionState state, const QString &attemptToken)
 {
-    createAndroidConnections();
-
-    m_vpnProtocol.reset(androidVpnProtocol);
-
-    createProtocolConnections();
+    if (!m_vpnProtocol) {
+        createAndroidConnections();
+        m_vpnProtocol.reset(androidVpnProtocol);
+        createProtocolConnections();
+    }
+    m_attemptToken = attemptToken;
+    // Начальный статус службы должен пройти тот же путь, что и последующие изменения VPN.
+    if (androidVpnProtocol->connectionState() == state) { setConnectionState(state); }
+    else { androidVpnProtocol->setConnectionState(state); }
 }
 
 void VpnConnection::createAndroidConnections()

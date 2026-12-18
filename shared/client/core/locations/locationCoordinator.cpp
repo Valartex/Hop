@@ -50,6 +50,16 @@ LocationCoordinator::LocationCoordinator(LocationCatalog *catalog, SecureServers
     }
 #endif
     m_clock.start();
+    m_restoreTimer.setInterval(100);
+    connect(&m_restoreTimer, &QTimer::timeout, this, [this]() {
+        const auto state = m_vpn->connectionState();
+        if (state != Vpn::Connected && state != Vpn::Connecting && state != Vpn::Reconnecting) {
+            m_restoreTimer.stop();
+        } else if (m_connection->trafficPolicyReady()) {
+            m_restoreTimer.stop();
+            restoreConnection(state);
+        }
+    });
 #ifdef Q_OS_ANDROID
     m_networkChangeTimer.setInterval(2000);
     const auto updateNetwork = [this]() {
@@ -164,9 +174,38 @@ void LocationCoordinator::toggleConnection()
 {
     if (!m_serviceActions.isEmpty()) { emit preparationFailed(tr("Дождитесь завершения операции с подпиской.")); return; }
     if (running() || m_connection->isConnected() || m_transportBusy) { disconnectManually(); }
-    else { m_reportedPreparationError.clear(); start(); }
+    else { connectIfIdle(); }
+}
+void LocationCoordinator::connectIfIdle()
+{
+    if (running() || m_connection->isConnected() || m_transportBusy) { return; }
+    if (!m_serviceActions.isEmpty()) { emit preparationFailed(tr("Дождитесь завершения операции с подпиской.")); return; }
+    m_reportedPreparationError.clear(); start();
 }
 void LocationCoordinator::disconnectManually() { stop(); }
+void LocationCoordinator::restoreConnection(Vpn::ConnectionState state)
+{
+    const bool active = state == Vpn::Connected || state == Vpn::Connecting || state == Vpn::Reconnecting;
+    if (!active) { m_restoreTimer.stop(); }
+    if (active && !running() && !m_connection->trafficPolicyReady()) {
+        // Служба уже работает. Сначала загружаем правила, чтобы их начальный снимок
+        // не выглядел как изменение маршрутов и не перезапускал сохранённый туннель.
+        m_connection->restoreConnection(state);
+        m_restoreTimer.start();
+        return;
+    }
+    if (active && !running()) {
+        const auto id = m_catalog->selectedId();
+        const auto location = m_catalog->entry(id);
+        QJsonObject config;
+        DockerContainer container = DockerContainer::None;
+        // Подготовка читает сохранённый профиль, не запрашивая новый ключ и не перезапуская VPN.
+        if (!location || m_connection->prepareConnection(location->serverId, config, container) != ErrorCode::NoError
+            || !resume(id)) { return; }
+        configureProbe(config, container);
+    }
+    m_connection->restoreConnection(state, running() ? token() : QString());
+}
 void LocationCoordinator::saveGatewayState(const QJsonObject &response)
 {
     const auto state = QByteArray::fromBase64(response.value(QStringLiteral("gatewayState")).toString().toLatin1(), QByteArray::AbortOnBase64DecodingErrors);
@@ -452,13 +491,18 @@ void LocationCoordinator::open(const QString &id, const QString &value, const QS
         process->start();
         return;
     }
+    configureProbe(config, container);
+    transportStarting(value);
+    const auto opened = m_connection->openConnection(location->serverId, value, resolvedEndpoint);
+    if (opened != ErrorCode::NoError) { transportFailed(value, tr("Подключение не запущено, код %1").arg(int(opened))); }
+}
+
+void LocationCoordinator::configureProbe(const QJsonObject &config, DockerContainer container)
+{
     m_resolver = config.value(configKey::dns1).toString();
     const auto protocol = ContainerUtils::defaultProtocol(container);
     m_interface = protocol == Proto::Awg || protocol == Proto::WireGuard ? QStringLiteral("Hop") : QStringLiteral("Hop-TUN");
     if (m_connection->usesRoutingFrontend()) { m_interface = QStringLiteral("Hop-TUN"); m_resolver = QStringLiteral("198.18.0.1"); }
-    transportStarting(value);
-    const auto opened = m_connection->openConnection(location->serverId, value, resolvedEndpoint);
-    if (opened != ErrorCode::NoError) { transportFailed(value, tr("Подключение не запущено, код %1").arg(int(opened))); }
 }
 
 bool LocationCoordinator::checkCurrentLocation(const QString &id)

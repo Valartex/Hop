@@ -1162,6 +1162,7 @@
     </context>
     <context>
         <name>PageSettingsHop</name>
+        <message><source>Общие</source><translation>Общие</translation></message>
         <message>
             <location filename="../ui/qml/Pages2/PageSettingsHop.qml" line="+31" />
             <source>Настройки</source>
@@ -1854,6 +1855,7 @@
     </context>
     <context>
         <name>hop::SelectionSession</name>
+        <message><source>Восстановление состояния VPN</source><translation>Восстановление состояния VPN</translation></message>
         <message>
             <location filename="../core/locations/selectionSession.cpp" line="+22" />
             <source>Не удалось установить VPN-соединение за 3 минуты. Проверьте доступность локаций и журнал подключения</source>

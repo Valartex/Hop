@@ -33,6 +33,7 @@ public:
     QString networkSwitchWarning() const { return m_networkSwitchWarning; }
     QString token() const { return QString::number(m_generation); }
     void start();
+    bool resume(const QString &id);
     void stop();
     void suspended(const QString &token, bool cleaned);
     void transportConnected(const QString &token);

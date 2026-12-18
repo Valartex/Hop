@@ -15,6 +15,65 @@ class TestSelectionSession : public QObject {
     }
     static hop::SelectionSession::Timing timing() { return { 10000, 10000, 10000, 3, 0 }; }
 private slots:
+    void resumeExistingTunnelWithoutOpeningAnother()
+    {
+        SecureQSettings settings("Hop-Resume-" + QUuid::createUuid().toString(), "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.select("b"); catalog.setRestrictedLocation("b", true);
+        auto timers = timing(); timers.healthMs = 10;
+        hop::SelectionSession session(&catalog, timers, nullptr);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        QSignalSpy health(&session, &hop::SelectionSession::healthRequested);
+        QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
+        QVERIFY(!session.resume("missing"));
+        QVERIFY(session.resume("b"));
+        const auto token = session.token();
+        QVERIFY(!session.resume("b"));
+        QCOMPARE(session.token(), token);
+        QVERIFY(session.restrictedActive());
+        QCOMPARE(attempts.size(), 0);
+        session.transportConnected(token);
+        QCOMPARE(health.size(), 1);
+        QCOMPARE(health.first().first().toString(), QStringLiteral("b"));
+        session.healthResult(token, true, true, true, 42);
+        QVERIFY(session.verified());
+        QTRY_VERIFY(health.size() > 1);
+        QCOMPARE(attempts.size(), 0); QCOMPARE(suspends.size(), 0);
+        session.transportFailed(token, "lost");
+        QCOMPARE(suspends.size(), 1);
+        QVERIFY(session.token() != token);
+        session.stop();
+        const auto checks = health.size();
+        QVERIFY(!session.resume("b"));
+        session.transportConnected(token); session.healthResult(token, true);
+        QVERIFY(!session.running());
+        QTest::qWait(30);
+        QCOMPARE(health.size(), checks);
+    }
+    void resumeKeepsNetworkSelectionPolicy()
+    {
+        SecureQSettings settings("Hop-Resume-Network", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); populate(servers);
+        hop::LocationCatalog catalog(&servers, &settings);
+        catalog.toggleLocation("a"); catalog.toggleLocation("b");
+        catalog.setRestrictedLocation("b", true); catalog.setMode(hop::LocationCatalog::Automatic);
+        catalog.setSwitchOnNetworkChange(true);
+        hop::SelectionSession session(&catalog, timing(), nullptr);
+        session.networkChanged(hop::SelectionSession::CellularNetwork);
+        QSignalSpy attempts(&session, &hop::SelectionSession::attemptRequested);
+        QSignalSpy suspends(&session, &hop::SelectionSession::suspendRequested);
+        QVERIFY(session.resume("b"));
+        session.transportConnected(session.token()); session.healthResult(session.token(), true);
+        QVERIFY(session.verified());
+        QCOMPARE(attempts.size(), 0);
+        session.networkChanged(hop::SelectionSession::WifiNetwork);
+        QCOMPARE(suspends.size(), 1);
+        session.suspended(session.token(), true);
+        QTRY_COMPARE(attempts.size(), 1);
+        QCOMPARE(session.activeId(), QStringLiteral("a"));
+        session.stop();
+    }
     void networkSelectionRoundTrip_data()
     {
         QTest::addColumn<int>("mode");

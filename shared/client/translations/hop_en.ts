@@ -1183,6 +1183,7 @@ Run a check or enable status updates in settings.</translation>
     </context>
     <context>
         <name>PageSettingsHop</name>
+        <message><source>Общие</source><translation>General</translation></message>
         <message><source>При автовыборе Wi-Fi использует обычные локации, мобильная сеть — профили обхода из автопула.</source><translation>Automatic selection uses regular locations on Wi-Fi and bypass profiles from the auto-pool on mobile data.</translation></message>
         <message><source>Профили обхода отмечаются в меню локации.</source><translation>Mark bypass profiles in the location menu.</translation></message>
         <message><source>Сначала обычные локации, затем отмеченные профили обхода из автопула.</source><translation>Try regular locations first, then marked bypass profiles from the auto-pool.</translation></message>
@@ -1887,6 +1888,7 @@ Run a check or enable status updates in settings.</translation>
     </context>
     <context>
         <name>hop::SelectionSession</name>
+        <message><source>Восстановление состояния VPN</source><translation>Restoring VPN state</translation></message>
         <message>
             <location filename="../core/locations/selectionSession.cpp" line="+22" />
             <source>Не удалось установить VPN-соединение за 3 минуты. Проверьте доступность локаций и журнал подключения</source>

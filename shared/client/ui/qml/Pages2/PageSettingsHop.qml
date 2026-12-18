@@ -15,6 +15,12 @@ PageType {
         const flickable = settingsScroll.contentItem
         flickable.contentY = Math.max(0, flickable.contentHeight - flickable.height)
     }
+    component AutoConnectOption: HopCheckBox {
+        Layout.fillWidth: true
+        text: qsTr("Подключаться при запуске")
+        checked: SettingsController.isAutoConnectEnabled()
+        onToggled: SettingsController.toggleAutoConnect(checked)
+    }
     ScrollView {
         id: settingsScroll
         objectName: "hopSettingsScroll"
@@ -36,7 +42,8 @@ PageType {
             spacing: HopStyle.mobile ? 10 : 16
             Label { visible: !HopStyle.mobile; text: qsTr("Настройки"); font.pixelSize: 22; font.weight: Font.DemiBold; color: HopStyle.text }
             HopSettingsGroup {
-                title: qsTr("Интерфейс")
+                objectName: "hopGeneralSettingsGroup"
+                title: HopStyle.mobile ? qsTr("Общие") : qsTr("Интерфейс")
                 Layout.fillWidth: true
                 GridLayout {
                     columns: 1
@@ -51,10 +58,25 @@ PageType {
                         currentIndex: LanguageUiController.currentLanguageIndex
                         onActivated: LanguageUiController.changeLanguage(currentIndex)
                     }
+                    AutoConnectOption { visible: HopStyle.mobile }
+                    HopButton {
+                        visible: HopStyle.mobile
+                        Layout.fillWidth: true
+                        text: qsTr("Системные настройки VPN")
+                        onClicked: SettingsController.openSystemVpnSettings()
+                    }
+                    Label {
+                        visible: HopStyle.mobile
+                        Layout.fillWidth: true
+                        wrapMode: Text.WordWrap
+                        color: HopStyle.muted
+                        text: qsTr("Системная блокировка отключает интернет при остановке VPN, включая прямые маршруты.")
+                    }
                 }
             }
             HopSettingsGroup {
                 title: qsTr("Запуск")
+                visible: !HopStyle.mobile
                 Layout.fillWidth: true
                 ColumnLayout {
                     anchors.fill: parent
@@ -72,31 +94,7 @@ PageType {
                         checked: SettingsController.startMinimized
                         onToggled: SettingsController.toggleStartMinimized(checked)
                     }
-                    HopCheckBox {
-                        text: qsTr("Подключаться при запуске")
-                        checked: SettingsController.isAutoConnectEnabled()
-                        onToggled: SettingsController.toggleAutoConnect(checked)
-                    }
-                }
-            }
-            HopSettingsGroup {
-                title: "VPN"
-                visible: Qt.platform.os === "android"
-                Layout.fillWidth: true
-                ColumnLayout {
-                    anchors.fill: parent
-                    spacing: 12
-                    HopButton {
-                        Layout.fillWidth: true
-                        text: qsTr("Системные настройки VPN")
-                        onClicked: SettingsController.openSystemVpnSettings()
-                    }
-                    Label {
-                        Layout.fillWidth: true
-                        wrapMode: Text.WordWrap
-                        color: HopStyle.muted
-                        text: qsTr("Системная блокировка отключает интернет при остановке VPN, включая прямые маршруты.")
-                    }
+                    AutoConnectOption { }
                 }
             }
             HopSettingsGroup {

@@ -26,7 +26,9 @@ public:
         if (minutes > 0) { m_catalogTimer.start(qBound(1, minutes, 1440) * 60000); }
     }
     Q_INVOKABLE void toggleConnection();
+    void connectIfIdle();
     Q_INVOKABLE void disconnectManually();
+    void restoreConnection(Vpn::ConnectionState state);
     Q_INVOKABLE void refreshCatalogs();
     Q_INVOKABLE void refreshCatalog(const QString &serviceId);
     void refreshSubscription(const QString &serviceId);
@@ -51,6 +53,7 @@ private:
     void attempt(const QString &id, const QString &token);
     void open(const QString &id, const QString &token, const QString &resolvedEndpoint = QString());
     void check(const QString &id, const QString &token);
+    void configureProbe(const QJsonObject &config, DockerContainer container);
     void cancelProcesses();
     void drainCatalog();
     void saveGatewayState(const QJsonObject &response);
@@ -69,6 +72,7 @@ private:
     QString m_reportedPreparationError;
     QTimer m_catalogTimer;
     QTimer m_statusTimer;
+    QTimer m_restoreTimer;
 #ifdef Q_OS_ANDROID
     QTimer m_networkChangeTimer;
     QString m_networkIdentity;

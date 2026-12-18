@@ -97,7 +97,7 @@ void ConnectionUiController::releaseTrafficProtection()
 void ConnectionUiController::openConnection()
 {
     if (isDisconnecting()) { return; }
-    if (m_locationCoordinator) { if (!m_locationCoordinator->running()) { m_locationCoordinator->toggleConnection(); } return; }
+    if (m_locationCoordinator) { m_locationCoordinator->connectIfIdle(); return; }
     const QString serverId = m_serversController->getDefaultServerId();
     if (serverId.isEmpty()) {
         m_connectionController->setConnectionState(Vpn::ConnectionState::Disconnected);

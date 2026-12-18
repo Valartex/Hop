@@ -251,14 +251,12 @@ void ConnectionController::closeConnection()
     }
 }
 
-#ifdef Q_OS_ANDROID
-void ConnectionController::restoreConnection()
+void ConnectionController::restoreConnection(Vpn::ConnectionState state, const QString &attemptToken)
 {
     if (m_vpnConnection) {
-        emit restoreConnectionRequested();
+        emit restoreConnectionRequested(state, attemptToken);
     }
 }
-#endif
 
 void ConnectionController::onKillSwitchModeChanged(bool enabled)
 {

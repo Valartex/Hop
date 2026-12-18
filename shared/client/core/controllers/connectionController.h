@@ -40,9 +40,7 @@ public:
 
     void closeConnection();
 
-#ifdef Q_OS_ANDROID
-    void restoreConnection();
-#endif
+    void restoreConnection(Vpn::ConnectionState state, const QString &attemptToken = QString());
 
     void onKillSwitchModeChanged(bool enabled);
 
@@ -64,6 +62,7 @@ public:
     bool isContainerSupported(DockerContainer container) const;
     void setTrafficPolicy(const QJsonObject &snapshot, bool ready);
     bool usesRoutingFrontend() const { return m_policyManaged && !m_trafficPolicy.isEmpty(); }
+    bool trafficPolicyReady() const { return m_policyReady; }
 
 signals:
     void connectionStateChanged(Vpn::ConnectionState state);
@@ -71,9 +70,7 @@ signals:
     void closeConnectionRequested();
     void killSwitchModeChangedRequested(bool enabled);
 
-#ifdef Q_OS_ANDROID
-    void restoreConnectionRequested();
-#endif
+    void restoreConnectionRequested(Vpn::ConnectionState state, const QString &attemptToken);
 
 private:
     ErrorCode defaultContainerForServer(const QString &serverId, DockerContainer &container) const;

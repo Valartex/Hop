@@ -298,7 +298,12 @@ void CoreSignalHandlers::initAutoConnectHandler()
 {
     if (m_coreController->m_settingsUiController->isAutoConnectEnabled()
         && !m_coreController->m_serversController->getDefaultServerId().isEmpty()) {
-        QTimer::singleShot(1000, this, [this]() { m_coreController->m_connectionUiController->toggleConnection(); });
+        QTimer::singleShot(1000, this, [this]() {
+            auto *connection = m_coreController->m_connectionUiController;
+            if (!connection->isConnected() && !connection->isConnectionInProgress() && !connection->isDisconnecting()) {
+                connection->openConnection();
+            }
+        });
     }
 }
 
@@ -438,8 +443,11 @@ void CoreSignalHandlers::initAndroidConnectionHandler()
 {
 #ifdef Q_OS_ANDROID
     connect(AndroidController::instance(), &AndroidController::initConnectionState, this, [this](Vpn::ConnectionState state) {
-        m_coreController->m_connectionUiController->onConnectionStateChanged(state);
-        m_coreController->m_connectionController->restoreConnection();
+        if (m_coreController->m_locationCoordinator) {
+            m_coreController->m_locationCoordinator->restoreConnection(state);
+        } else {
+            m_coreController->m_connectionController->restoreConnection(state);
+        }
     });
     connect(AndroidController::instance(), &AndroidController::importConfigFromOutside, this, [this](QString data) {
         emit m_coreController->m_pageController->goToPageHome();

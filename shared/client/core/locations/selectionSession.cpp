@@ -73,6 +73,25 @@ void SelectionSession::start()
     m_lastHealthy.clear();
     beginNext();
 }
+bool SelectionSession::resume(const QString &id)
+{
+    const auto location = m_catalog->entry(id);
+    // Подхватываем службу только в новом сеансе GUI: поздний статус не отменяет ручное отключение.
+    if (m_running || m_generation != 0 || !location || !location->enabled) { return false; }
+    m_running = true;
+    m_active = id;
+    m_restrictedPhase = m_catalog->isRestrictedLocation(id);
+    applyNetworkSelection();
+    m_attempted.clear();
+    m_attempted.insert(id);
+    m_failures = 0; m_retryRound = 0;
+    m_badLatency.invalidate();
+    ++m_generation;
+    m_startupTimer.start(m_timing.startupMs);
+    m_attemptTimer.start(m_timing.attemptMs);
+    setState(Preparing, tr("Восстановление состояния VPN"));
+    return true;
+}
 void SelectionSession::stop()
 {
     m_running = false;

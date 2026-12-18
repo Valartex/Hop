@@ -25,6 +25,58 @@ class TestLocationCatalog : public QObject {
         return value;
     }
 private slots:
+    void restoredServiceResumesMonitoringAndTraffic_data()
+    {
+        QTest::addColumn<bool>("loadingPolicy");
+        QTest::newRow("ready-policy") << false;
+        QTest::newRow("loading-policy") << true;
+    }
+    void restoredServiceResumesMonitoringAndTraffic()
+    {
+        QFETCH(bool, loadingPolicy);
+        SecureQSettings settings("Hop-Restore-Monitor", "memory", nullptr, true, false);
+        SecureServersRepository servers(&settings); SecureAppSettingsRepository appSettings(&settings);
+        ImportController importer(&servers, &appSettings);
+        servers.addServer("a", native(importer, "Test", "source"), serverConfigUtils::ConfigType::Native);
+        hop::LocationCatalog catalog(&servers, &settings); QVERIFY(catalog.select("a"));
+        VpnConnection vpn(nullptr, nullptr); ConnectionController connection(&servers, &appSettings, &vpn);
+        if (loadingPolicy) { connection.setTrafficPolicy({}, false); }
+        hop::LocationCoordinator coordinator(&catalog, &servers, &appSettings, &connection, &vpn, nullptr,
+            QString(), "hop-missing-test-probe.exe");
+        QSignalSpy opens(&connection, &ConnectionController::openConnectionRequested);
+        QSignalSpy closes(&connection, &ConnectionController::closeConnectionRequested);
+        QSignalSpy restores(&connection, &ConnectionController::restoreConnectionRequested);
+        connect(&connection, &ConnectionController::restoreConnectionRequested, &vpn,
+            [&vpn](Vpn::ConnectionState state, const QString &token) {
+                // Имитируем подтверждение состояния работающей службы Android, без реального VPN.
+                vpn.setConnectionState(state);
+                emit vpn.attemptStateChanged(token, state);
+            });
+        coordinator.restoreConnection(Vpn::Connected);
+        QCOMPARE(restores.size(), 1);
+        QVERIFY(connection.isConnected());
+        coordinator.connectIfIdle();
+        QCOMPARE(opens.size(), 0); QCOMPARE(closes.size(), 0);
+        if (loadingPolicy) {
+            QVERIFY(!coordinator.running());
+            QTest::qWait(150);
+            QCOMPARE(restores.size(), 1);
+            connection.setTrafficPolicy({}, true);
+        }
+        QTRY_VERIFY(coordinator.running());
+        QCOMPARE(restores.last().at(1).toString(), coordinator.token());
+        QTRY_VERIFY(coordinator.verified());
+        QCOMPARE(coordinator.activeId(), QStringLiteral("a"));
+        emit vpn.trafficRatesChanged(2.5, 1.25, 0.5, 0.25);
+        QTRY_COMPARE(coordinator.trafficRates().value("vpnDown").toDouble(), 2.5);
+        QCOMPARE(coordinator.trafficRates().value("directUp").toDouble(), 0.25);
+        const auto token = coordinator.token();
+        coordinator.restoreConnection(Vpn::Connected);
+        QCOMPARE(coordinator.token(), token);
+        QCOMPARE(opens.size(), 0);
+        vpn.setConnectionState(Vpn::Disconnected);
+        QVERIFY(coordinator.trafficRates().isEmpty());
+    }
     void serviceOrderSurvivesRefreshAndFailedSave()
     {
         struct OrderSettings : SecureQSettings {
